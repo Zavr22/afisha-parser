@@ -12,7 +12,14 @@ logger = structlog.get_logger(__name__)
 
 @dataclass
 class RateLimitConfig:
-    """Configuration for rate limiting."""
+    """A dataclass for configuring the `RateLimiter`.
+
+    Attributes:
+        requests_per_minute: The maximum number of requests allowed per minute.
+        requests_per_hour: The maximum number of requests allowed per hour.
+        burst_size: The number of requests allowed in a short burst.
+        min_interval: The minimum time in seconds that must pass between requests.
+    """
     
     requests_per_minute: int = 30
     requests_per_hour: int = 1000
@@ -20,7 +27,7 @@ class RateLimitConfig:
     min_interval: float = 1.0  # Minimum interval between requests in seconds
     
     def __post_init__(self):
-        """Validate configuration."""
+        """Validates the configuration after initialization."""
         if self.requests_per_minute <= 0:
             raise ValueError("requests_per_minute must be positive")
         if self.requests_per_hour <= 0:
@@ -32,17 +39,24 @@ class RateLimitConfig:
 
 
 class RateLimiter:
-    """
-    Advanced rate limiter with multiple time windows and burst support.
-    
-    Features:
-    - Multiple time windows (per minute, per hour)
-    - Burst request support
-    - Adaptive delays
-    - Statistics tracking
+    """An advanced rate limiter that enforces limits across multiple time windows.
+
+    This rate limiter supports constraints on requests per minute and per hour,
+    a minimum interval between requests, and a burst allowance. It is designed
+    to be used asynchronously.
+
+    Attributes:
+        config: The `RateLimitConfig` for this rate limiter.
+        stats: A dictionary for tracking statistics about the rate limiter's performance.
     """
     
     def __init__(self, config: Optional[RateLimitConfig] = None):
+        """Initializes the RateLimiter.
+
+        Args:
+            config: An optional `RateLimitConfig` instance. If not provided, a default
+                    configuration will be used.
+        """
         self.config = config or RateLimitConfig()
         self.logger = structlog.get_logger(self.__class__.__name__)
         
@@ -62,20 +76,23 @@ class RateLimiter:
         self._lock = asyncio.Lock()
     
     async def acquire(self, weight: int = 1) -> float:
-        """
-        Acquire permission to make a request.
-        
+        """Acquires permission to make one or more requests.
+
+        This method will block asynchronously until the request can be made
+        without violating the configured rate limits.
+
         Args:
-            weight: Request weight (for heavy operations)
-            
+            weight: The number of requests to acquire permission for. This is
+                    useful for operations that are more "expensive".
+
         Returns:
-            Actual delay applied in seconds
+            The amount of time in seconds that the method had to wait.
         """
         async with self._lock:
             return await self._acquire_internal(weight)
     
     async def _acquire_internal(self, weight: int) -> float:
-        """Internal acquire implementation."""
+        """The internal implementation for acquiring a request permit."""
         current_time = time.time()
         delay = 0.0
         
@@ -120,7 +137,7 @@ class RateLimiter:
         return delay
     
     def _check_min_interval(self, current_time: float) -> float:
-        """Check minimum interval between requests."""
+        """Calculates the delay required to satisfy the minimum interval constraint."""
         if self.last_request_time is None:
             return 0.0
         
@@ -131,7 +148,7 @@ class RateLimiter:
         return 0.0
     
     def _check_per_minute_limit(self, current_time: float, weight: int) -> float:
-        """Check per-minute rate limit."""
+        """Calculates the delay required to satisfy the per-minute rate limit."""
         minute_ago = current_time - 60
         recent_requests = len([t for t in self.request_times if t > minute_ago])
         
@@ -144,7 +161,7 @@ class RateLimiter:
         return 0.0
     
     def _check_per_hour_limit(self, current_time: float, weight: int) -> float:
-        """Check per-hour rate limit."""
+        """Calculates the delay required to satisfy the per-hour rate limit."""
         hour_ago = current_time - 3600
         recent_requests = len([t for t in self.request_times if t > hour_ago])
         
@@ -157,7 +174,7 @@ class RateLimiter:
         return 0.0
     
     def _check_burst_limit(self, current_time: float, weight: int) -> float:
-        """Check burst request limit."""
+        """Calculates the delay required to prevent request bursts."""
         # Check last N requests within short time window (30 seconds)
         burst_window = 30
         burst_ago = current_time - burst_window
@@ -171,7 +188,11 @@ class RateLimiter:
         return 0.0
     
     def _get_delay_reason(self, current_time: float, weight: int) -> str:
-        """Get human-readable reason for delay."""
+        """Determines the reason for a rate limiting delay.
+
+        Returns:
+            A string describing which rate limit constraint was triggered.
+        """
         reasons = []
         
         if self._check_min_interval(current_time) > 0:
@@ -189,7 +210,12 @@ class RateLimiter:
         return ", ".join(reasons) if reasons else "unknown"
     
     def get_stats(self) -> Dict[str, Any]:
-        """Get rate limiter statistics."""
+        """Retrieves the current statistics for the rate limiter.
+
+        Returns:
+            A dictionary containing various statistics, such as the total number
+            of requests, the current requests per minute, and the total wait time.
+        """
         current_time = time.time()
         
         # Calculate current rates
@@ -210,7 +236,10 @@ class RateLimiter:
         return stats
     
     def _calculate_efficiency(self) -> float:
-        """Calculate rate limiter efficiency (0-100%)."""
+        """Calculates the efficiency of the rate limiter.
+
+        Efficiency is defined as the percentage of requests that were not blocked.
+        """
         total = self.stats['total_requests'] + self.stats['blocked_requests']
         if total == 0:
             return 100.0
@@ -218,7 +247,7 @@ class RateLimiter:
         return (self.stats['total_requests'] / total) * 100
     
     def reset_stats(self) -> None:
-        """Reset statistics."""
+        """Resets the rate limiter's statistics."""
         self.stats = {
             'total_requests': 0,
             'blocked_requests': 0,
@@ -227,7 +256,11 @@ class RateLimiter:
         }
     
     def is_available(self) -> bool:
-        """Check if a request can be made immediately."""
+        """Checks if a request can be made immediately without any delay.
+
+        Returns:
+            True if a request can be made without waiting, False otherwise.
+        """
         current_time = time.time()
         return (
             self._check_min_interval(current_time) == 0 and
@@ -238,16 +271,21 @@ class RateLimiter:
 
 
 class AdaptiveRateLimiter(RateLimiter):
-    """
-    Rate limiter that adapts based on server response patterns.
-    
-    Features:
-    - Automatic rate adjustment based on errors
-    - Gradual rate recovery
-    - Error pattern detection
+    """An extension of `RateLimiter` that can adapt its rate based on feedback.
+
+    This rate limiter can automatically reduce its request rate in response to
+    errors (e.g., HTTP 429 Too Many Requests) and gradually increase it again
+    as requests succeed.
+
+    Attributes:
+        base_config: The original `RateLimitConfig` used to reset the rate.
+        error_count: The number of errors recorded since the last adjustment.
+        success_count: The number of successes recorded since the last adjustment.
+        adjustment_factor: The factor by which the base rate is currently adjusted.
     """
     
     def __init__(self, config: Optional[RateLimitConfig] = None):
+        """Initializes the AdaptiveRateLimiter."""
         super().__init__(config)
         self.base_config = self.config
         self.error_count = 0
@@ -256,12 +294,18 @@ class AdaptiveRateLimiter(RateLimiter):
         self.adjustment_factor = 1.0
     
     async def record_success(self) -> None:
-        """Record a successful request."""
+        """Records a successful request, which may trigger a rate increase."""
         self.success_count += 1
         await self._maybe_adjust_rate()
     
     async def record_error(self, error_type: str = "unknown") -> None:
-        """Record a failed request."""
+        """Records a failed request, which may trigger a rate reduction.
+
+        Args:
+            error_type: A string indicating the type of error that occurred.
+                        Certain error types, like 'rate_limit', will trigger a
+                        more aggressive rate reduction.
+        """
         self.error_count += 1
         
         # Immediate rate reduction for certain error types
@@ -271,7 +315,7 @@ class AdaptiveRateLimiter(RateLimiter):
             await self._maybe_adjust_rate()
     
     async def _maybe_adjust_rate(self) -> None:
-        """Adjust rate based on success/error ratio."""
+        """Periodically adjusts the rate based on the recent error rate."""
         current_time = time.time()
         
         # Only adjust every 5 minutes
@@ -295,7 +339,11 @@ class AdaptiveRateLimiter(RateLimiter):
         self.last_adjustment = current_time
     
     async def _reduce_rate(self, factor: float = 1.5) -> None:
-        """Reduce request rate."""
+        """Reduces the request rate by increasing the delay and decreasing the number of requests per minute.
+
+        Args:
+            factor: The factor by which to reduce the rate.
+        """
         self.adjustment_factor *= factor
         self.adjustment_factor = min(self.adjustment_factor, 10.0)  # Max 10x slower
         
@@ -313,7 +361,11 @@ class AdaptiveRateLimiter(RateLimiter):
         )
     
     async def _increase_rate(self, factor: float = 0.9) -> None:
-        """Gradually increase request rate."""
+        """Gradually increases the request rate back towards the base configuration.
+
+        Args:
+            factor: The factor by which to increase the rate (should be less than 1).
+        """
         if self.adjustment_factor <= 1.0:
             return  # Already at base rate
         

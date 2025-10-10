@@ -1,12 +1,9 @@
 #!/usr/bin/env python3
-"""
-Yandex Afisha Parser - Production Ready Launcher
+"""A production-ready launcher for the Yandex.Afisha parser.
 
-Полнофункциональный запуск парсера с:
-- Проверкой зависимостей
-- Сохранением в MongoDB
-- Обработкой CAPTCHA
-- Детальной статистикой
+This script provides a command-line interface to run the full parsing process,
+including dependency checks, saving data to MongoDB, CAPTCHA handling, and
+detailed statistics reporting.
 """
 
 import asyncio
@@ -28,9 +25,10 @@ from src.config import config
 
 
 class AfishaParserRunner:
-    """Класс для управления процессом парсинга."""
+    """Manages the entire lifecycle of a parsing process."""
     
     def __init__(self):
+        """Initializes the AfishaParserRunner."""
         self.logger = None
         self.db_connection = None
         self.scraper = None
@@ -44,33 +42,45 @@ class AfishaParserRunner:
         }
     
     async def initialize(self):
-        """Инициализация компонентов."""
-        # Настройка логирования
+        """Initializes the necessary components for a parsing run.
+
+        This includes setting up logging and establishing a connection to the database.
+        """
+        # Set up logging
         setup_logging(level="INFO", json_logs=False)
         self.logger = get_logger(self.__class__.__name__)
         
         self.logger.info("=" * 60)
-        self.logger.info("🚀 Инициализация парсера Yandex Afisha")
+        self.logger.info("🚀 Initializing Yandex Afisha Parser")
         self.logger.info("=" * 60)
         
-        # Подключение к БД
+        # Connect to the database
         try:
             self.db_connection = AsyncDatabaseConnection()
             await self.db_connection.connect()
-            self.logger.info("✅ Подключение к MongoDB установлено")
+            self.logger.info("✅ Connected to MongoDB")
             
-            # Проверка связи с БД
+            # Ping the database to check the connection
             await self.db_connection.database.command("ping")
-            self.logger.info("✅ MongoDB доступна и отвечает")
+            self.logger.info("✅ MongoDB is available and responding")
             
         except Exception as e:
-            self.logger.error(f"❌ Не удалось подключиться к MongoDB: {e}")
-            self.logger.error("💡 Убедитесь, что MongoDB запущена:")
+            self.logger.error(f"❌ Failed to connect to MongoDB: {e}")
+            self.logger.error("💡 Make sure MongoDB is running:")
             self.logger.error("   docker-compose up -d mongodb")
             raise
     
     async def save_events_to_db(self, events: List[EventCreate]) -> Dict[str, int]:
-        """Сохранение событий в базу данных."""
+        """Saves a list of events to the database.
+
+        It handles both inserting new events and updating existing ones based on the URL.
+
+        Args:
+            events: A list of `EventCreate` objects to be saved.
+
+        Returns:
+            A dictionary with counts of new and updated events.
+        """
         if not events:
             return {'new': 0, 'updated': 0}
         
@@ -84,36 +94,49 @@ class AfishaParserRunner:
                 event_dict['created_at'] = datetime.utcnow()
                 event_dict['updated_at'] = datetime.utcnow()
                 
-                # Проверка существования
+                # Check for existing event
                 existing = await db.events.find_one({"url": event.url})
                 
                 if existing:
-                    # Обновляем существующее
+                    # Update existing event
                     await db.events.update_one(
                         {"url": event.url},
                         {"$set": {**event_dict, "updated_at": datetime.utcnow()}}
                     )
                     updated_count += 1
                 else:
-                    # Добавляем новое
+                    # Insert new event
                     await db.events.insert_one(event_dict)
                     new_count += 1
                     
             except Exception as e:
-                self.logger.warning(f"Не удалось сохранить событие: {e}")
+                self.logger.warning(f"Failed to save event: {e}")
                 self.stats['errors'] += 1
                 continue
         
         return {'new': new_count, 'updated': updated_count}
     
-    async def parse_categories(self, 
+    async def parse_categories(self,
                                max_categories: Optional[int] = None,
                                max_events_per_category: Optional[int] = None,
                                source: str = 'afisha'):
-        """Парсинг категорий и событий."""
+        """Parses categories and their corresponding events from the specified source.
+
+        This is the main orchestration method for the scraping process. It creates
+        the appropriate scraper, fetches categories, and iterates through them
+        to scrape and save events.
+
+        Args:
+            max_categories: The maximum number of categories to process.
+            max_events_per_category: The maximum number of events to scrape from each category.
+            source: The data source to use, either 'afisha' or 'telegram'.
+
+        Returns:
+            True if the parsing process completes without critical errors, False otherwise.
+        """
         self.start_time = datetime.now()
         
-        # Конфигурация скрапера по источнику
+        # Configure the scraper based on the source
         if source == 'telegram':
             scraper_type = 'telegram'
             scraper_config = {
@@ -122,10 +145,10 @@ class AfishaParserRunner:
                 'max_channels': max_categories or config.scraping.max_categories,
                 'max_messages_per_channel': max_events_per_category or 50,
             }
-            self.logger.info("⚙️  Источник: Telegram (web)")
-            self.logger.info(f"   Файл каналов: {scraper_config['channels_file']}")
-            self.logger.info(f"   Макс. каналов: {scraper_config['max_channels']}")
-            self.logger.info(f"   Макс. сообщений на канал: {scraper_config['max_messages_per_channel']}")
+            self.logger.info("⚙️  Source: Telegram (web)")
+            self.logger.info(f"   Channels file: {scraper_config['channels_file']}")
+            self.logger.info(f"   Max channels: {scraper_config['max_channels']}")
+            self.logger.info(f"   Max messages per channel: {scraper_config['max_messages_per_channel']}")
         else:
             scraper_type = 'selenium'
             scraper_config = {
@@ -133,43 +156,43 @@ class AfishaParserRunner:
                 'user_agent': config.browser.user_agent,
                 'headless': config.browser.headless,
                 'max_categories': max_categories or config.scraping.max_categories,
-                'parse_selections': False,  # Упрощаем для надежности
+                'parse_selections': False,  # Simplify for reliability
                 'parse_event_details': False
             }
-            self.logger.info("⚙️  Источник: Afisha (Yandex)")
+            self.logger.info("⚙️  Source: Afisha (Yandex)")
             self.logger.info(f"   URL: {str(scraper_config['base_url'])}")
             self.logger.info(f"   Headless: {scraper_config['headless']}")
-            self.logger.info(f"   Макс. категорий: {scraper_config['max_categories']}")
+            self.logger.info(f"   Max categories: {scraper_config['max_categories']}")
         
         try:
-            # Создание и инициализация скрапера
-            self.logger.info("\n🕷️  Создание скрапера...")
+            # Create and initialize the scraper
+            self.logger.info("\n🕷️  Creating scraper...")
             self.scraper = ScraperFactory.create_scraper(scraper_type, scraper_config)
             
-            self.logger.info("🔌 Инициализация скрапера...")
+            self.logger.info("🔌 Initializing scraper...")
             await self.scraper.initialize()
-            self.logger.info("✅ Скрапер готов к работе")
+            self.logger.info("✅ Scraper is ready")
             
-            # Получение категорий
-            self.logger.info("\n📂 Получение списка категорий...")
+            # Get categories
+            self.logger.info("\n📂 Getting category list...")
             categories = await self.scraper.get_categories()
             
             if not categories:
-                self.logger.warning("⚠️  Категории не найдены!")
+                self.logger.warning("⚠️  No categories found!")
                 return False
             
-            self.logger.info(f"✅ Найдено {len(categories)} категорий")
+            self.logger.info(f"✅ Found {len(categories)} categories")
             
-            # Ограничение количества категорий
+            # Limit number of categories if specified
             if max_categories and len(categories) > max_categories:
                 categories = categories[:max_categories]
-                self.logger.info(f"📌 Ограничено до {max_categories} категорий")
+                self.logger.info(f"📌 Limited to {max_categories} categories")
             
-            # Парсинг каждой категории
+            # Parse each category
             for idx, category in enumerate(categories, 1):
                 self.logger.info("")
                 self.logger.info("=" * 60)
-                self.logger.info(f"📁 Категория {idx}/{len(categories)}: {category['title']}")
+                self.logger.info(f"📁 Category {idx}/{len(categories)}: {category['title']}")
                 self.logger.info("=" * 60)
                 
                 category_events = []
@@ -180,71 +203,74 @@ class AfishaParserRunner:
                         event_count += 1
                         category_events.append(event)
                         
-                        # Показываем прогресс каждые 5 событий
+                        # Show progress every 5 events
                         if event_count % 5 == 0:
-                            self.logger.info(f"   📊 Собрано {event_count} событий...")
+                            self.logger.info(f"   📊 Collected {event_count} events...")
                         
-                        # Ограничение событий на категорию
+                        # Limit events per category
                         if max_events_per_category and event_count >= max_events_per_category:
-                            self.logger.info(f"   ⏸️  Достигнут лимит в {max_events_per_category} событий")
+                            self.logger.info(f"   ⏸️  Reached limit of {max_events_per_category} events")
                             break
                     
-                    # Сохранение в БД
+                    # Save to database
                     if category_events:
-                        self.logger.info(f"\n💾 Сохранение {len(category_events)} событий в БД...")
+                        self.logger.info(f"\n💾 Saving {len(category_events)} events to DB...")
                         save_result = await self.save_events_to_db(category_events)
                         
                         self.stats['total_events'] += len(category_events)
                         self.stats['new_events'] += save_result['new']
                         self.stats['updated_events'] += save_result['updated']
                         
-                        self.logger.info(f"✅ Сохранено: {save_result['new']} новых, "
-                                       f"{save_result['updated']} обновлено")
+                        self.logger.info(f"✅ Saved: {save_result['new']} new, "
+                                       f"{save_result['updated']} updated")
                     else:
-                        self.logger.warning(f"⚠️  Не найдено событий в категории {category['name']}")
+                        self.logger.warning(f"⚠️  No events found in category {category['name']}")
                     
                     self.stats['categories_processed'] += 1
                     
                 except Exception as e:
-                    self.logger.error(f"❌ Ошибка при парсинге категории {category['name']}: {e}")
+                    self.logger.error(f"❌ Error while parsing category {category['name']}: {e}")
                     self.stats['errors'] += 1
                     continue
             
             return True
             
         except KeyboardInterrupt:
-            self.logger.warning("\n⚠️  Парсинг прерван пользователем")
+            self.logger.warning("\n⚠️  Parsing interrupted by user")
             return False
             
         except Exception as e:
-            self.logger.error(f"\n❌ Критическая ошибка: {e}", exc_info=True)
+            self.logger.error(f"\n❌ Critical error: {e}", exc_info=True)
             return False
     
     async def cleanup(self):
-        """Очистка ресурсов."""
-        self.logger.info("\n🧹 Очистка ресурсов...")
+        """Cleans up all resources used during the parsing run.
+
+        This includes shutting down the scraper and closing database connections.
+        """
+        self.logger.info("\n🧹 Cleaning up resources...")
         
         try:
             if self.scraper:
                 await self.scraper.cleanup()
-                self.logger.info("✅ Скрапер остановлен")
+                self.logger.info("✅ Scraper stopped")
         except Exception as e:
-            self.logger.error(f"Ошибка при остановке скрапера: {e}")
+            self.logger.error(f"Error stopping scraper: {e}")
         
         try:
             if self.db_connection:
                 await self.db_connection.disconnect()
-                self.logger.info("✅ Соединение с БД закрыто")
+                self.logger.info("✅ DB connection closed")
         except Exception as e:
-            self.logger.error(f"Ошибка при закрытии БД: {e}")
+            self.logger.error(f"Error closing DB connection: {e}")
         
         try:
             await close_connection_pool()
         except Exception as e:
-            self.logger.error(f"Ошибка при закрытии пула соединений: {e}")
+            self.logger.error(f"Error closing connection pool: {e}")
     
     def print_summary(self):
-        """Вывод итоговой статистики."""
+        """Prints a summary of the parsing run statistics to the console."""
         if not self.start_time:
             return
         
@@ -252,35 +278,46 @@ class AfishaParserRunner:
         
         self.logger.info("")
         self.logger.info("=" * 60)
-        self.logger.info("📊 ИТОГОВАЯ СТАТИСТИКА")
+        self.logger.info("📊 FINAL STATISTICS")
         self.logger.info("=" * 60)
-        self.logger.info(f"⏱️  Время выполнения: {elapsed:.1f}с ({elapsed/60:.1f} мин)")
-        self.logger.info(f"📁 Категорий обработано: {self.stats['categories_processed']}")
-        self.logger.info(f"📋 Всего событий найдено: {self.stats['total_events']}")
-        self.logger.info(f"✨ Новых событий: {self.stats['new_events']}")
-        self.logger.info(f"🔄 Обновлено событий: {self.stats['updated_events']}")
+        self.logger.info(f"⏱️  Execution time: {elapsed:.1f}s ({elapsed/60:.1f} min)")
+        self.logger.info(f"📁 Categories processed: {self.stats['categories_processed']}")
+        self.logger.info(f"📋 Total events found: {self.stats['total_events']}")
+        self.logger.info(f"✨ New events: {self.stats['new_events']}")
+        self.logger.info(f"🔄 Updated events: {self.stats['updated_events']}")
         
         if self.stats['errors'] > 0:
-            self.logger.info(f"⚠️  Ошибок: {self.stats['errors']}")
+            self.logger.info(f"⚠️  Errors: {self.stats['errors']}")
         
         if elapsed > 0 and self.stats['total_events'] > 0:
             rate = self.stats['total_events'] / elapsed
-            self.logger.info(f"📈 Скорость: {rate:.2f} событий/сек")
+            self.logger.info(f"📈 Speed: {rate:.2f} events/sec")
         
         self.logger.info("=" * 60)
 
 
-async def run_parser(max_categories: Optional[int] = None, 
+async def run_parser(max_categories: Optional[int] = None,
                      max_events: Optional[int] = None,
                      source: str = 'afisha'):
-    """Главная функция запуска парсера."""
+    """The main asynchronous function that orchestrates the parser run.
+
+    It creates and manages an `AfishaParserRunner` instance.
+
+    Args:
+        max_categories: The maximum number of categories to process.
+        max_events: The maximum number of events to scrape per category.
+        source: The data source ('afisha' or 'telegram').
+
+    Returns:
+        True if the run was successful, False otherwise.
+    """
     runner = AfishaParserRunner()
     
     try:
-        # Инициализация
+    # Initialization
         await runner.initialize()
         
-        # Парсинг
+        # Parsing
         success = await runner.parse_categories(
             max_categories=max_categories,
             max_events_per_category=max_events,
@@ -290,65 +327,69 @@ async def run_parser(max_categories: Optional[int] = None,
         return success
         
     finally:
-        # Очистка всегда выполняется
+        # Cleanup is always executed
         await runner.cleanup()
         runner.print_summary()
 
 
 def main():
-    """Главная функция - точка входа."""
-    print("\n� Режим работы:")
-    print("   1. Быстрый тест (2 категории, 10 событий каждая)")
-    print("   2. Средний (все категории, 50 событий каждая)")
-    print("   3. Полный (все категории, все события)")
+    """The main entry point for the command-line script.
+
+    It parses command-line arguments to determine the run mode (test, medium, full)
+    and the data source, then initiates the parsing process.
+    """
+    print("\n⚙️ Operating modes:")
+    print("   1. Quick test (2 categories, 10 events each)")
+    print("   2. Medium (all categories, 50 events each)")
+    print("   3. Full (all categories, all events)")
     print()
     
-    # Простой выбор режима через аргументы командной строки
+    # Simple mode selection via command line arguments
     max_categories = None
     max_events = None
     source = 'afisha'  # afisha|telegram
     
-    # Разбор аргументов: [mode] [--source=afisha|telegram]
+    # Parse arguments: [mode] [--source=afisha|telegram]
     args = sys.argv[1:]
     mode = args[0] if args else None
     if mode:
         if mode == "test" or mode == "1":
             max_categories = 2
             max_events = 10
-            print("🧪 Режим: ТЕСТ")
+            print("🧪 Mode: TEST")
         elif mode == "medium" or mode == "2":
-            max_categories = None  # все
+            max_categories = None  # all
             max_events = 50
-            print("📊 Режим: СРЕДНИЙ")
+            print("📊 Mode: MEDIUM")
         elif mode == "full" or mode == "3":
             max_categories = None
             max_events = None
-            print("� Режим: ПОЛНЫЙ")
+            print("🚀 Mode: FULL")
         else:
-            # Может быть сразу флаг --source без режима
+            # It might be a --source flag without a mode
             mode = None
             args = sys.argv[1:]
     else:
-        # По умолчанию - тест
+        # Default to test mode
         max_categories = 2
         max_events = 10
-        print("🧪 Режим: ТЕСТ (по умолчанию)")
-        print("💡 Используйте аргументы: python run_parser.py [test|medium|full] [--source=afisha|telegram]")
+        print("🧪 Mode: TEST (default)")
+        print("💡 Use arguments: python run_parser.py [test|medium|full] [--source=afisha|telegram]")
 
-    # Обработка флагов вида --source=telegram
+    # Handle flags like --source=telegram
     for arg in args[1:] if mode else args:
         if arg.startswith("--source="):
             val = arg.split("=", 1)[1].strip().lower()
             if val in ("afisha", "telegram"):
                 source = val
             else:
-                print(f"❌ Неизвестный источник: {val}")
-                print("Допустимо: afisha, telegram")
+                print(f"❌ Unknown source: {val}")
+                print("Allowed: afisha, telegram")
                 sys.exit(1)
     
     print()
     print("=" * 60)
-    print("⏳ Запуск парсера...")
+    print("⏳ Starting parser...")
     print("=" * 60)
     
     try:
@@ -360,34 +401,34 @@ def main():
         
         if success:
             print("\n" + "=" * 60)
-            print("🎉 ПАРСИНГ ЗАВЕРШЕН УСПЕШНО!")
+            print("🎉 PARSING COMPLETED SUCCESSFULLY!")
             print("=" * 60)
-            print("\n📊 Просмотр данных:")
-            print("   python utils/view_data.py           - интерактивный просмотр")
-            print("   python utils/quick_stats.py         - быстрая статистика")
-            print("\n🔍 Поиск:")
-            print("   python utils/view_data.py search 'театр'")
-            print("\n📈 Статистика категорий:")
+            print("\n📊 To view data:")
+            print("   python utils/view_data.py           - Interactive viewer")
+            print("   python utils/quick_stats.py         - Quick statistics")
+            print("\n🔍 To search:")
+            print("   python utils/view_data.py search 'theatre'")
+            print("\n📈 For category stats:")
             print("   python utils/view_data.py categories")
         else:
             print("\n" + "=" * 60)
-            print("❌ ПАРСИНГ ЗАВЕРШЕН С ОШИБКАМИ")
+            print("❌ PARSING FINISHED WITH ERRORS")
             print("=" * 60)
-            print("\n💡 Проверьте:")
-            print("   1. MongoDB запущена: docker-compose up -d mongodb")
-            print("   2. Установлены зависимости: pip install -r requirements.txt")
-            print("   3. Логи выше для деталей ошибки")
+            print("\n💡 Please check the following:")
+            print("   1. Is MongoDB running? (docker-compose up -d mongodb)")
+            print("   2. Are dependencies installed? (pip install -r requirements.txt)")
+            print("   3. See logs above for error details")
             sys.exit(1)
             
     except KeyboardInterrupt:
         print("\n\n" + "=" * 60)
-        print("👋 Парсинг прерван пользователем")
+        print("👋 Parsing interrupted by user")
         print("=" * 60)
         sys.exit(0)
         
     except Exception as e:
         print("\n\n" + "=" * 60)
-        print(f"💥 КРИТИЧЕСКАЯ ОШИБКА: {e}")
+        print(f"💥 CRITICAL ERROR: {e}")
         print("=" * 60)
         import traceback
         traceback.print_exc()

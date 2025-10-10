@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""
-Run Telegram channels scraper in console mode.
+"""A script to run the Telegram channel scraper in a standalone console mode.
 
-Reads channels from `config/telegram_channels.json` (override via env TELEGRAM_CHANNELS_FILE).
-Prints a few events per channel.
+This script reads a list of Telegram channels from a JSON configuration file,
+scrapes the most recent messages from the first channel, and prints a summary
+of a few found events to the console. It serves as a demonstration and a
+debugging tool for the Telegram scraper.
 """
 
 import asyncio
@@ -21,11 +22,12 @@ from src.utils.logging import setup_logging
 
 
 async def main():
+    """The main asynchronous function for the Telegram scraper script."""
     setup_logging(level="INFO", json_logs=False)
     logger = logging.getLogger(__name__)
 
     logger.info("=" * 60)
-    logger.info("🚀 Запуск парсера Telegram каналов")
+    logger.info("🚀 Starting Telegram Channels Scraper")
     logger.info("=" * 60)
 
     # Build scraper config
@@ -37,55 +39,55 @@ async def main():
         'max_messages_per_channel': 10,
     }
 
-    logger.info("⚙️  Конфигурация:")
-    logger.info(f"   Файл каналов: {channels_file}")
-    logger.info(f"   Макс. каналов: {scraper_config['max_channels']}")
-    logger.info(f"   Макс. сообщений на канал: {scraper_config['max_messages_per_channel']}")
+    logger.info("⚙️  Configuration:")
+    logger.info(f"   Channels file: {channels_file}")
+    logger.info(f"   Max channels: {scraper_config['max_channels']}")
+    logger.info(f"   Max messages per channel: {scraper_config['max_messages_per_channel']}")
 
     scraper = None
     try:
         scraper = ScraperFactory.create_scraper('telegram', scraper_config)
         await scraper.initialize()
 
-        logger.info("\n📂 Загрузка списка каналов...")
+        logger.info("\n📂 Loading channel list...")
         categories = await scraper.get_categories()
         if not categories:
-            logger.warning("⚠️  Каналы не найдены")
+            logger.warning("⚠️  Channels not found")
             return
 
-        logger.info(f"✅ Найдено каналов: {len(categories)}")
+        logger.info(f"✅ Found channels: {len(categories)}")
         for i, cat in enumerate(categories, 1):
             logger.info(f"   {i}. {cat.get('title', cat.get('name'))}")
 
         # Scrape first channel as a demo
         first = categories[0]
-        logger.info(f"\n🔍 Парсинг канала: {first.get('title', first.get('name'))}")
+        logger.info(f"\n🔍 Parsing channel: {first.get('title', first.get('name'))}")
         events = []
         async for ev in scraper.scrape_category(first):
             events.append(ev)
             if len(events) >= 5:
                 break
 
-        logger.info(f"✅ Найдено событий: {len(events)}")
+        logger.info(f"✅ Found events: {len(events)}")
         for i, event in enumerate(events, 1):
-            logger.info(f"\n   Событие {i}:")
-            logger.info(f"      Название: {event.title}")
+            logger.info(f"\n   Event {i}:")
+            logger.info(f"      Title: {event.title}")
             logger.info(f"      URL: {event.url}")
             if event.date:
-                logger.info(f"      Дата: {event.date}")
+                logger.info(f"      Date: {event.date}")
             if event.price:
-                logger.info(f"      Цена: {event.price}")
+                logger.info(f"      Price: {event.price}")
             if event.image:
-                logger.info(f"      Картинка: {event.image}")
+                logger.info(f"      Image: {event.image}")
 
         logger.info("\n" + "=" * 60)
-        logger.info("✅ ПАРСИНГ ТЕЛЕГРАМ УСПЕШНО ЗАВЕРШЕН")
+        logger.info("✅ TELEGRAM PARSING COMPLETED SUCCESSFULLY")
         logger.info("=" * 60)
 
     except KeyboardInterrupt:
-        logger.info("\n⚠️  Остановлено пользователем")
+        logger.info("\n⚠️  Stopped by user")
     except Exception as e:
-        logger.error(f"❌ Ошибка: {e}", exc_info=True)
+        logger.error(f"❌ Error: {e}", exc_info=True)
     finally:
         if scraper:
             await scraper.cleanup()

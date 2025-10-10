@@ -17,13 +17,20 @@ def setup_logging(
     json_logs: Optional[bool] = None,
     log_file: Optional[Path] = None
 ) -> None:
-    """
-    Set up comprehensive logging configuration.
-    
+    """Configures the logging for the entire application.
+
+    This function sets up `structlog` for structured logging, with options
+    for both human-readable console output (using `rich`) and JSON-formatted
+    file output. It also configures standard logging handlers, including
+    a rotating file handler.
+
     Args:
-        level: Log level override
-        json_logs: Enable JSON structured logging
-        log_file: Custom log file path
+        level: The minimum log level to capture (e.g., 'INFO', 'DEBUG').
+               If None, the value from the global config is used.
+        json_logs: A flag to enable or disable JSON-formatted logs.
+                   If None, the value from the global config is used.
+        log_file: A custom path for the log file. If None, the path from
+                  the global config is used.
     """
     # Use config defaults if not specified
     log_level = level or config.logging.level
@@ -104,15 +111,14 @@ def setup_logging(
 
 
 def get_logger(name: str, **context: Any) -> structlog.BoundLogger:
-    """
-    Get a structured logger with optional context.
-    
+    """Retrieves a `structlog` logger, optionally binding context to it.
+
     Args:
-        name: Logger name (usually __name__)
-        **context: Additional context to bind to logger
-        
+        name: The name of the logger, typically the module's `__name__`.
+        **context: Any additional key-value pairs to bind to the logger's context.
+
     Returns:
-        Configured structured logger
+        A configured `structlog` logger instance.
     """
     logger = structlog.get_logger(name)
     if context:
@@ -121,18 +127,30 @@ def get_logger(name: str, **context: Any) -> structlog.BoundLogger:
 
 
 class LoggerMixin:
-    """Mixin to add logging capabilities to classes."""
+    """A mixin class that provides a convenient `logger` property to any class.
+
+    By inheriting from this mixin, a class gains a `self.logger` property that
+    automatically creates and caches a `structlog` logger named after the class.
+    """
     
     @property
     def logger(self) -> structlog.BoundLogger:
-        """Get class-specific logger."""
+        """Provides a class-specific `structlog` logger instance.
+
+        The logger is cached on first access.
+        """
         if not hasattr(self, '_logger'):
             class_name = self.__class__.__qualname__
             self._logger = get_logger(class_name)
         return self._logger
     
     def log_method_call(self, method_name: str, **kwargs: Any) -> None:
-        """Log method call with parameters."""
+        """A helper method to log the calling of a method with its parameters.
+
+        Args:
+            method_name: The name of the method being called.
+            **kwargs: The parameters passed to the method.
+        """
         self.logger.debug(
             "Method called",
             method=method_name,
@@ -140,7 +158,12 @@ class LoggerMixin:
         )
     
     def log_error(self, error: Exception, context: Optional[Dict[str, Any]] = None) -> None:
-        """Log error with context."""
+        """A helper method for logging an exception with additional context.
+
+        Args:
+            error: The exception that was caught.
+            context: An optional dictionary of additional context to include in the log.
+        """
         error_context = {
             "error_type": type(error).__name__,
             "error_message": str(error),

@@ -7,7 +7,17 @@ from bson import ObjectId
 
 
 def validate_object_id(v: Any) -> ObjectId:
-    """Validate ObjectId."""
+    """Validates if a value can be converted to a BSON ObjectId.
+
+    Args:
+        v: The value to validate.
+
+    Raises:
+        ValueError: If the value is not a valid ObjectId.
+
+    Returns:
+        The validated ObjectId.
+    """
     if isinstance(v, ObjectId):
         return v
     if ObjectId.is_valid(v):
@@ -20,7 +30,21 @@ PyObjectId = Annotated[ObjectId, BeforeValidator(validate_object_id)]
 
 
 class EventBase(BaseModel):
-    """Base event model with common fields."""
+    """Represents the basic fields of an event.
+
+    This model includes fields that are common to both newly created events and
+    events retrieved from the database.
+
+    Attributes:
+        title: The main title of the event.
+        url: The URL of the event page.
+        category: The category the event belongs to (e.g., 'cinema', 'theatre').
+        description: A short description of the event.
+        date: A string representation of the event's date(s).
+        price: A string representation of the event's price range.
+        venue: The name of the venue where the event takes place.
+        image: The URL of the event's poster or main image.
+    """
     
     title: str = Field(..., min_length=1, max_length=500, description="Event title")
     url: HttpUrl = Field(..., description="Event URL")
@@ -34,7 +58,14 @@ class EventBase(BaseModel):
     @field_validator('title')
     @classmethod
     def validate_title(cls, v):
-        """Validate and clean title."""
+        """Validates and strips whitespace from the event title.
+
+        Args:
+            v: The title to validate.
+
+        Returns:
+            The cleaned title.
+        """
         if not v or not v.strip():
             raise ValueError("Title cannot be empty")
         return v.strip()
@@ -42,7 +73,16 @@ class EventBase(BaseModel):
     @field_validator('category')
     @classmethod
     def validate_category(cls, v):
-        """Validate category."""
+        """Validates and normalizes the event category.
+
+        Converts the category to lowercase and replaces spaces with underscores.
+
+        Args:
+            v: The category to validate.
+
+        Returns:
+            The normalized category string.
+        """
         allowed_categories = {
             'cinema', 'theatre', 'concert', 'standup', 
             'exhibition', 'kids', 'sport', 'dance', 'other'
@@ -55,7 +95,14 @@ class EventBase(BaseModel):
     @field_validator('description')
     @classmethod
     def validate_description(cls, v):
-        """Clean description."""
+        """Strips whitespace from the event description.
+
+        Args:
+            v: The description to clean.
+
+        Returns:
+            The cleaned description or None.
+        """
         if v:
             return v.strip()
         return v
@@ -67,7 +114,17 @@ class EventBase(BaseModel):
 
 
 class EventCreate(EventBase):
-    """Model for creating new events."""
+    """A model for creating a new event before it is saved to the database.
+
+    Inherits from `EventBase` and adds fields that are available during creation.
+
+    Attributes:
+        full_title: The full, unabbreviated title of the event.
+        full_description: The complete description of the event.
+        prices: A list of specific price points or ranges.
+        dates: A list of specific dates or date ranges for the event.
+        has_schedule: A flag indicating if the event has a detailed schedule.
+    """
     
     # Additional fields for creation
     full_title: Optional[str] = Field(None, max_length=1000, description="Full event title")
@@ -79,7 +136,16 @@ class EventCreate(EventBase):
     @field_validator('prices')
     @classmethod
     def validate_prices(cls, v):
-        """Validate prices list."""
+        """Validates and cleans the list of prices.
+
+        Removes empty strings and strips whitespace from each price.
+
+        Args:
+            v: The list of prices.
+
+        Returns:
+            A cleaned list of prices or None.
+        """
         if v:
             return [price.strip() for price in v if price and price.strip()]
         return v
@@ -87,14 +153,35 @@ class EventCreate(EventBase):
     @field_validator('dates')
     @classmethod
     def validate_dates(cls, v):
-        """Validate dates list."""
+        """Validates and cleans the list of dates.
+
+        Removes empty strings and strips whitespace from each date.
+
+        Args:
+            v: The list of dates.
+
+        Returns:
+            A cleaned list of dates or None.
+        """
         if v:
             return [date.strip() for date in v if date and date.strip()]
         return v
 
 
 class EventUpdate(BaseModel):
-    """Model for updating existing events."""
+    """A model for updating an existing event in the database.
+
+    All fields are optional, allowing for partial updates.
+
+    Attributes:
+        title: The updated event title.
+        description: The updated event description.
+        date: The updated event date string.
+        price: The updated event price string.
+        venue: The updated event venue.
+        image: The updated event image URL.
+        updated_at: The timestamp of the update.
+    """
     
     title: Optional[str] = Field(None, min_length=1, max_length=500)
     description: Optional[str] = Field(None, max_length=2000)
@@ -109,7 +196,23 @@ class EventUpdate(BaseModel):
 
 
 class Event(EventBase):
-    """Complete event model with database fields."""
+    """Represents a complete event object as stored in the database.
+
+    Inherits from `EventBase` and includes database-specific fields like `_id`
+    and metadata.
+
+    Attributes:
+        id: The unique BSON ObjectId of the event in the database.
+        scraped_at: The timestamp when the event was first scraped.
+        updated_at: The timestamp of the last update to the event.
+        full_title: The full event title.
+        full_description: The full event description.
+        prices: A list of prices.
+        dates: A list of dates.
+        has_schedule: A flag for a detailed schedule.
+        scraping_session_id: The ID of the session that scraped this event.
+        processing_metadata: A dictionary for storing any extra metadata.
+    """
     
     id: Optional[ObjectId] = Field(default=None, alias="_id")
     scraped_at: datetime = Field(default_factory=datetime.utcnow, description="When event was scraped")
@@ -134,7 +237,16 @@ class Event(EventBase):
     @model_validator(mode='before')
     @classmethod
     def set_updated_at(cls, values):
-        """Set updated_at if not provided."""
+        """Sets the `updated_at` timestamp before validation.
+
+        If `updated_at` is not provided, it defaults to the `scraped_at` time.
+
+        Args:
+            values: The dictionary of values to validate.
+
+        Returns:
+            The updated dictionary of values.
+        """
         if isinstance(values, dict):
             if 'updated_at' not in values:
                 values['updated_at'] = values.get('scraped_at', datetime.utcnow())

@@ -8,64 +8,86 @@ from ..models.event import EventCreate
 
 
 class AfishaScraper(ABC):
-    """Abstract base class for Afisha scrapers."""
+    """Defines the interface for a generic Afisha scraper.
+
+    This abstract base class outlines the essential methods that any concrete
+    scraper implementation must provide.
+    """
     
     def __init__(self, config: dict = None):
-        """Initialize scraper with configuration."""
+        """Initializes the scraper with an optional configuration dictionary.
+
+        Args:
+            config: A dictionary containing configuration parameters for the scraper.
+        """
         self.config = config or {}
         
     @abstractmethod
     async def initialize(self) -> None:
-        """Initialize the scraper (setup browser, connections, etc.)."""
+        """Performs any setup required for the scraper to run.
+
+        This could include initializing a web driver, setting up a database
+        connection, or loading configuration.
+        """
         pass
         
     @abstractmethod
     async def cleanup(self) -> None:
-        """Cleanup resources (close browser, connections, etc.)."""
+        """Cleans up any resources used by the scraper.
+
+        This method should be called after scraping is complete to ensure
+        graceful shutdown, such as closing browser windows or database connections.
+        """
         pass
         
     @abstractmethod
     async def get_categories(self) -> List[Dict]:
-        """
-        Get available event categories.
-        
+        """Retrieves a list of available event categories from the source.
+
+        Each category should be represented as a dictionary containing at least
+        'name', 'title', and 'url'.
+
         Returns:
-            List of category dictionaries with 'name', 'title', 'url'
+            A list of dictionaries, where each dictionary represents a category.
         """
         pass
         
     @abstractmethod
     async def scrape_category(self, category: Dict) -> AsyncIterator[EventCreate]:
-        """
-        Scrape events from a category.
-        
+        """Scrapes all events from a given category page.
+
+        This method should yield `EventCreate` objects as they are found,
+        allowing for asynchronous processing of events.
+
         Args:
-            category: Category dictionary with 'name', 'title', 'url'
-            
+            category: A dictionary representing the category to scrape.
+
         Yields:
-            EventCreate instances
+            An `EventCreate` instance for each event found.
         """
         pass
         
     @abstractmethod
     async def scrape_event_details(self, event_url: str) -> Optional[Dict]:
-        """
-        Scrape detailed information from an event page.
-        
+        """Scrapes additional details from an individual event's page.
+
         Args:
-            event_url: URL of the event page
-            
+            event_url: The URL of the event page to scrape.
+
         Returns:
-            Dictionary with detailed event information or None if failed
+            A dictionary containing the detailed event information, or None if
+            the details could not be retrieved.
         """
         pass
         
     async def test_connection(self) -> bool:
-        """
-        Test if scraper can connect and work properly.
-        
+        """Tests the scraper's ability to connect to the source and fetch basic data.
+
+        This method provides a simple way to verify that the scraper is configured
+        correctly and can access the target website.
+
         Returns:
-            True if connection is working, False otherwise
+            True if the connection is successful, False otherwise.
         """
         try:
             await self.initialize()

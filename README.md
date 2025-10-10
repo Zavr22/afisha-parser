@@ -1,228 +1,147 @@
 # 🎭 Yandex Afisha Parser v2.0
 
-Современный высокопроизводительный парсер событий из Яндекс.Афиши с улучшенной архитектурой, async операциями и comprehensive мониторингом.
+A modern, high-performance parser for events from Yandex.Afisha, built with an improved architecture, asynchronous operations, and comprehensive monitoring.
 
 [![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
 [![MongoDB](https://img.shields.io/badge/MongoDB-7.0-green.svg)](https://www.mongodb.com/)
 [![Docker](https://img.shields.io/badge/Docker-supported-blue.svg)](https://www.docker.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-## ✨ Ключевые улучшения v2.0
+## ✨ Key Features in v2.0
 
-- 🏗️ **Модульная архитектура** с service layer и dependency injection
-- ⚡ **Async операции** для 3x повышения производительности
-- 🛡️ **Умный retry механизм** с exponential backoff
-- 📊 **Структурированное логирование** с rich output
-- 🔒 **Type-safe конфигурация** с Pydantic
-- 📈 **Real-time мониторинг** и health checks
-- 🎯 **Advanced rate limiting** с burst protection
-- 🧼 **Comprehensive data validation** и sanitization
+- 🏗️ **Modular Architecture**: Built with a service layer and dependency injection.
+- ⚡ **Async Operations**: 3x performance boost with asynchronous operations.
+- 🛡️ **Intelligent Retries**: Smart retry mechanism with exponential backoff.
+- 📊 **Structured Logging**: Rich and structured logging for better monitoring.
+- 🔒 **Type-Safe Configuration**: Pydantic-based configuration ensures type safety.
+- 📈 **Real-time Monitoring**: Health checks and real-time monitoring capabilities.
+- 🎯 **Advanced Rate Limiting**: Burst protection and adaptive rate limiting.
+- 🧼 **Comprehensive Data Validation**: Ensures data is clean and sanitized.
 
-## 🚀 Быстрый старт
+## 📋 Requirements
 
-### Локальный запуск
+- **Python 3.9+** with async support
+- **Docker** and **Docker Compose**
+- **Chrome/Chromium** for web scraping
+- **4GB RAM** (recommended for production)
 
-```bash
-# 1. Клонируйте репозиторий
-git clone <repository-url>
-cd afisha-parser
+## 🚀 Quick Start
 
-# 2. Настройте окружение
-cp .env.example .env
-# Отредактируйте .env под ваши нужды
+### Local Setup
 
-# 3. Установите зависимости
-pip install -r requirements.txt
+1.  **Clone the repository:**
+    ```bash
+    git clone <repository-url>
+    cd afisha-parser
+    ```
 
-# 4. Запустите MongoDB
-docker-compose up mongodb -d
+2.  **Set up the environment:**
+    ```bash
+    cp .env.example .env
+    # Edit the .env file with your configuration
+    ```
 
-# 5. Запустите визуальный режим (Afisha/Yandex, браузер виден)
-python run_visual.py
+3.  **Install dependencies:**
+    ```bash
+    pip install -r requirements.txt
+    ```
 
-# или Production-запуск (headless, сохранение в Mongo)
-python run_parser.py
-```
+4.  **Start MongoDB:**
+    ```bash
+    docker-compose up mongodb -d
+    ```
 
-### Docker Deployment (Рекомендуется)
+5.  **Run the parser:**
+    - **Visual Mode** (for debugging, with a visible browser):
+      ```bash
+      python run_visual.py
+      ```
+    - **Production Mode** (headless, saves to MongoDB):
+      ```bash
+      python run_parser.py full
+      ```
 
-```bash
-# Запуск всей системы с новой архитектурой
-docker-compose up -d
+### Docker Deployment (Recommended)
 
-# Просмотр логов
-docker-compose logs -f parser
+1.  **Start all services:**
+    ```bash
+    docker-compose up -d
+    ```
 
-# Проверка статуса
-docker-compose ps
-```
+2.  **View logs:**
+    ```bash
+    docker-compose logs -f parser
+    ```
 
-### Telegram каналы (веб-страницы t.me/s/<channel>)
+3.  **Check service status:**
+    ```bash
+    docker-compose ps
+    ```
 
-```bash
-# Подготовьте список каналов
-mkdir -p configs/telegram
-cp configs/telegram/channels.example.json configs/telegram/channels.json
+### Running the Telegram Scraper
 
-# Запустите Telegram парсер (выводит примеры событий)
-python run_telegram.py
+The parser can also scrape events from public Telegram channels.
 
-# Альтернативный путь к списку каналов
-TELEGRAM_CHANNELS_FILE=configs/telegram/my_channels.json python run_telegram.py
+1.  **Prepare the channel list:**
+    ```bash
+    mkdir -p configs/telegram
+    cp configs/telegram/channels.example.json configs/telegram/channels.json
+    # Edit channels.json to add the channels you want to scrape
+    ```
 
-# Полноценный запуск с записью в БД через общий раннер
-python run_parser.py test --source=telegram
-python run_parser.py medium --source=telegram
-python run_parser.py full --source=telegram
-```
+2.  **Run the Telegram scraper in demo mode:**
+    This will print a few sample events to the console.
+    ```bash
+    python run_telegram.py
+    ```
 
-## 📋 Требования
+3.  **Run a full Telegram scrape and save to the database:**
+    Use the main parser script with the `--source=telegram` flag.
+    ```bash
+    python run_parser.py test --source=telegram
+    python run_parser.py medium --source=telegram
+    python run_parser.py full --source=telegram
+    ```
 
-- **Python 3.9+** с async support
-- **Docker** и **Docker Compose**
-- **Chrome/Chromium** для web scraping
-- **4GB RAM** (рекомендуется для production)
+## 🎯 Parser Capabilities
 
-## 🎯 Возможности парсера
+### Scraped Event Categories
 
-### Категории событий
+The parser automatically handles all available event categories:
 
-Парсер автоматически обрабатывает все доступные категории:
+1.  🎬 **Cinema**: Premieres, showtimes, reviews
+2.  🎵 **Concerts**: Classical, rock, pop, jazz
+3.  🎭 **Theater**: Plays, musicals, ballet
+4.  🎤 **Stand-up**: Comedy shows
+5.  🖼️ **Exhibitions**: Art galleries, museums
+6.  👶 **For Kids**: Family-friendly events
+7.  ⚽ **Sports**: Matches, competitions
 
-1. **Кино** 🎬 - премьеры, сеансы, рецензии
-2. **Концерты** 🎵 - классика, рок, поп, джаз
-3. **Театр** 🎭 - спектакли, мюзиклы, балет
-4. **Стендап** � - комедийные шоу
-5. **Выставки** 🖼️ - художественные выставки, музеи
-6. **Детям** 👶 - семейные мероприятия
-7. **Спорт** ⚽ - матчи, соревнования
+### Collected Data
 
-### Собираемые данные
+For each event, the following data is extracted:
 
-Для каждого события извлекается:
+- ✅ **Title**: Full and short titles
+- 🔗 **URL**: Link to the event page
+- 📝 **Description**: Short and detailed descriptions
+- 📅 **Date and Time**: Support for multiple sessions
+- 📍 **Venue**: Address and name of the location
+- 💰 **Price**: Price range, including free events
+- 🖼️ **Images**: Posters and photos
+- 🏷️ **Category**: Automatic classification
+- ⏰ **Schedule**: Detailed session schedule
 
-- ✅ **Название** - полное и краткое
-- 🔗 **URL** - ссылка на страницу события
-- 📝 **Описание** - краткое и развернутое
-- 📅 **Дата и время** - с поддержкой множественных сеансов
-- 📍 **Место проведения** - адрес и название
-- 💰 **Цена** - от/до, бесплатные события
-- 🖼️ **Изображения** - постеры и фото
-- 🏷️ **Категория** - автоматическая классификация
-- ⏰ **Расписание** - детальное расписание сеансов
+## ⚙️ Configuration
 
-## 🛡️ Продвинутая CAPTCHA обработка
+The project uses a type-safe configuration system powered by Pydantic.
 
-Новая система обработки CAPTCHA включает:
+### Environment Files
 
-- 🔍 **Автоматическое обнаружение** - Smart detection алгоритмы
-- ⏱️ **Flexible timeouts** - настраиваемые таймауты (120-300 сек)
-- 🖼️ **Скриншоты** - автоматическое сохранение для анализа
-- 🔄 **Session recovery** - продолжение с того же места
-- 📊 **Статистика** - отслеживание успешности решения
+-   **`.env.example`**: A template with all available settings.
+-   **`.env`**: For local development (git-ignored).
+-   **`.env.docker`**: For production configuration when using Docker.
 
-```bash
-# Настройка CAPTCHA handling
-CAPTCHA_TIMEOUT=300          # 5 минут на решение
-CAPTCHA_CHECK_INTERVAL=2     # Проверка каждые 2 секунды
-MAX_CAPTCHA_ATTEMPTS=5       # Максимум попыток
-```
-
-## 📊 Мониторинг и аналитика
-
-### 📊 Утилиты для просмотра данных
-
-```bash
-# Быстрая статистика
-python utils/quick_stats.py
-
-# Интерактивный просмотр данных
-python utils/view_data.py
-
-# Конкретные команды
-python utils/view_data.py overview
-python utils/view_data.py events 10 cinema
-python utils/view_data.py search "Пушкин"
-python utils/view_data.py categories
-
-# Health check всех сервисов
-python src/main.py health
-
-# Прямое подключение к MongoDB
-docker exec -it afisha_mongodb mongosh -u admin -p password123
-```
-
-### Web Dashboard (планируется)
-
-- 📈 Real-time графики парсинга
-- 🎯 Success rates по категориям  
-- ⚡ Performance metrics
-- 🚨 Error monitoring
-
-## 🏗️ Архитектура проекта
-
-Новая модульная архитектура v2.0:
-
-```text
-afisha-parser/
-├── src/
-│   ├── main.py                    # 🚀 Точка входа с async support
-│   ├── config.py                  # ⚙️ Type-safe конфигурация (Pydantic)
-│   ├── models/                    # 📋 Data models
-│   │   ├── event.py              # Event, EventCreate, EventUpdate
-│   │   ├── category.py           # Category, Selection models
-│   │   └── session.py            # ScrapingSession tracking
-│   ├── services/                  # 🛠️ Business logic layer
-│   │   ├── event_service.py      # Main orchestration service
-│   │   ├── data_processing_service.py  # Data validation & cleaning
-│   │   ├── storage_service.py    # Database operations
-│   │   └── captcha_service.py    # CAPTCHA handling
-│   ├── scrapers/                  # 🕷️ Scrapers
-│   │   ├── base.py               # Abstract base
-│   │   ├── afisha/
-│   │   │   └── selenium.py       # Yandex Afisha (Selenium)
-│   │   ├── telegram/
-│   │   │   └── web.py            # Telegram channels scraper (t.me/s)
-│   │   └── factory.py            # Scraper factory
-│   ├── database/                  # 🗄️ Database layer
-│   │   ├── connection.py         # Connection pooling
-│   │   └── repositories.py      # Data access patterns
-│   ├── utils/                     # 🔧 Utilities
-│   │   ├── logging.py            # Structured logging
-│   │   ├── retry.py              # Retry mechanisms
-│   │   ├── rate_limiter.py       # Advanced rate limiting
-│   │   ├── text_processing.py    # Text cleaning utilities
-│   │   └── validators.py         # Data validation
-│   └── exceptions/                # 🚨 Custom exceptions
-│       ├── scraper_exceptions.py
-│       ├── database_exceptions.py
-│       └── service_exceptions.py
-├── tests/                         # 🧪 Test suite
-├── logs/                          # 📝 Application logs
-├── .env.example                   # 📋 Environment template
-├── .env.docker                    # 🐳 Docker configuration
-├── docker-compose.yml             # 🐳 Multi-service orchestration
-├── requirements.txt               # 📦 Dependencies
-├── utils/                         # 🔧 Utility scripts
-│   ├── view_data.py              # 📊 Interactive data viewer
-│   └── quick_stats.py            # ⚡ Quick database stats
-├── ARCHITECTURE.md                # 📚 Architecture documentation
-├── CONFIG.md                      # ⚙️ Configuration guide
-├── DEPLOYMENT.md                  # 🚀 Deployment guide
-└── README.md                      # 📖 This file
-```
-
-## ⚙️ Конфигурация
-
-Новая type-safe конфигурация с Pydantic Settings:
-
-### Environment файлы
-
-- **`.env.example`** - Шаблон со всеми настройками
-- **`.env`** - Локальная разработка (git-ignored)
-- **`.env.docker`** - Production конфигурация
-
-### Основные секции
+### Main Configuration Sections
 
 ```bash
 # Application
@@ -256,164 +175,126 @@ JSON_LOGS=false
 LOG_MAX_FILE_SIZE=10485760
 ```
 
-### Конфиги по скрапперам
+### Scraper-Specific Configurations
 
-- Afisha (Yandex): опциональный `configs/afisha/scraper.json`. Если файл существует, его значения будут объединены с параметрами запуска (параметры запуска имеют приоритет). Пример — `configs/afisha/scraper.example.json`.
-- Telegram (web): обязательный список каналов `configs/telegram/channels.json` (создать из примера `configs/telegram/channels.example.json`).
+-   **Afisha (Yandex)**: An optional `configs/afisha/scraper.json` file can be used. Its values will be merged with the launch parameters, with launch parameters taking precedence. See `configs/afisha/scraper.example.json` for an example.
+-   **Telegram (web)**: A mandatory list of channels must be provided in `configs/telegram/channels.json`. You can create this file from the example `configs/telegram/channels.example.json`.
 
-#### Формат `configs/telegram/channels.json`
+#### `configs/telegram/channels.json` Format
 
-Массив объектов. Для каждого канала:
+The file should be an array of objects, where each object represents a channel:
 
-- `name` (string, обязательно): хэндл канала без `@` (например, `afisha_moscow`).
-- `title` (string, опционально): человекочитаемое имя; по умолчанию = `name`.
-- `url` (string, опционально): полная ссылка; по умолчанию `https://t.me/<name>`.
+-   `name` (string, required): The channel handle without the `@` (e.g., `afisha_moscow`).
+-   `title` (string, optional): A human-readable name; defaults to `name`.
+-   `url` (string, optional): The full link; defaults to `https://t.me/s/<name>`.
 
-Пример:
-
+**Example:**
 ```json
 [
-  { "name": "afisha_moscow", "title": "Afisha Moscow", "url": "https://t.me/afisha_moscow" },
+  { "name": "afisha_moscow", "title": "Afisha Moscow" },
   { "name": "theatre_news", "title": "Theatre News" }
 ]
 ```
 
-Валидация и типичные ошибки:
-- Если `channels.json` отсутствует — будет предупреждение "Channels file not found", парсинг пропустит каналы.
-- Неверный JSON — ошибка чтения файла; парсинг пропустит каналы.
-- Пустой/пробельный `name` — такой элемент пропускается.
-- Для приватных каналов или недоступных страниц (код ответа != 200) сообщения не будут извлечены.
+For more details, see [CONFIG.md](CONFIG.md).
 
-Подробности в [CONFIG.md](CONFIG.md)
+## 🏗️ Project Architecture
 
-## 📊 Производительность v2.0
+The project follows a modular architecture:
 
-### Метрики производительности
-
-| Метрика | v1.0 | v2.0 | Улучшение |
-|---------|------|------|-----------|
-| **События за запуск** | ~200-250 | ~500-800 | **3x** |
-| **Время парсинга** | 4-5 мин | 2-3 мин | **2x быстрее** |
-| **Memory usage** | Растущая | Стабильная | **60% меньше** |
-| **Error recovery** | Базовая | Intelligent | **90% меньше сбоев** |
-| **Database ops** | Одиночные | Batch | **5x throughput** |
-
-### Новые возможности
-
-- ⚡ **Async operations** - неблокирующие I/O операции
-- 🔄 **Connection pooling** - эффективное управление соединениями
-- 🎯 **Smart rate limiting** - адаптивное ограничение запросов
-- 🛡️ **Intelligent retry** - умные повторы с backoff
-- 📈 **Real-time monitoring** - мониторинг в реальном времени
-
-## � Логирование
-
-### Структурированные логи
-
-Логи теперь содержат богатый контекст:
-
-```json
-{
-  "timestamp": "2023-12-15T19:30:00Z",
-  "level": "INFO",
-  "message": "Event processed successfully",
-  "event_id": "concert-kremlin-2023",
-  "category": "concert",
-  "processing_time": 1.23,
-  "session_id": "uuid-123-456"
-}
+```text
+afisha-parser/
+├── src/
+│   ├── main.py                    # 🚀 Entry point with async support
+│   ├── config.py                  # ⚙️ Type-safe configuration (Pydantic)
+│   ├── models/                    # 📋 Data models
+│   ├── services/                  # 🛠️ Business logic layer
+│   ├── scrapers/                  # 🕷️ Scrapers for different sources
+│   ├── database/                  # 🗄️ Database layer
+│   ├── utils/                     # 🔧 Utilities
+│   └── exceptions/                # 🚨 Custom exceptions
+├── tests/                         # 🧪 Test suite
+├── logs/                          # 📝 Application logs
+├── .env.example                   # 📋 Environment template
+├── docker-compose.yml             # 🐳 Multi-service orchestration
+├── requirements.txt               # 📦 Dependencies
+├── utils/                         # 🔧 Utility scripts
+│   ├── view_data.py              # 📊 Interactive data viewer
+│   └── quick_stats.py            # ⚡ Quick database stats
+├── ARCHITECTURE.md                # 📚 Architecture documentation
+├── CONFIG.md                      # ⚙️ Configuration guide
+├── DEPLOYMENT.md                  # 🚀 Deployment guide
+└── README.md                      # 📖 This file
 ```
 
-### Расположение логов
+## 🛡️ Advanced CAPTCHA Handling
 
-- **Локально**: `logs/parser.log`
-- **Docker**: `/app/logs/parser.log`
-- **Rotation**: Автоматическая с лимитами размера
+The new CAPTCHA handling system includes:
 
-## 🚀 Deployment & Operations
-
-### Quick Commands
+-   🔍 **Automatic Detection**: Smart algorithms to detect CAPTCHAs.
+-   ⏱️ **Flexible Timeouts**: Configurable timeouts (120-300 seconds).
+-   🖼️ **Screenshots**: Automatic screenshots for analysis.
+-   🔄 **Session Recovery**: Continues from where it left off.
+-   📊 **Statistics**: Tracks the success rate of solving CAPTCHAs.
 
 ```bash
-# Health check
-python src/main.py health
-
-# View statistics  
-python src/main.py categories
-
-# Run specific categories
-python src/main.py --categories cinema,theatre
-
-# Docker operations
-docker-compose up -d                 # Start all services
-docker-compose logs -f parser        # View logs
-docker-compose ps                    # Check status
+# CAPTCHA handling settings
+CAPTCHA_TIMEOUT=300          # 5 minutes to solve
+CAPTCHA_CHECK_INTERVAL=2     # Check every 2 seconds
+MAX_CAPTCHA_ATTEMPTS=5       # Maximum attempts
 ```
 
-### Мониторинг
+## 📊 Monitoring and Analytics
 
-- 📊 **Session tracking** - отслеживание сессий парсинга
-- 🎯 **Success rates** - процент успешных операций  
-- ⚡ **Performance metrics** - время обработки, throughput
-- 🚨 **Error monitoring** - категоризация и отслеживание ошибок
-
-Подробности в [DEPLOYMENT.md](DEPLOYMENT.md)
-
-## 🔄 Миграция с v1.0
-
-Для обновления с версии 1.0:
+### Data Viewing Utilities
 
 ```bash
-# 1. Обновить код
-git pull origin main
+# Quick statistics
+python utils/quick_stats.py
 
-# 2. Установить новые зависимости  
-pip install -r requirements.txt
+# Interactive data viewer
+python utils/view_data.py
 
-# 3. Настроить окружение
-cp .env.example .env
-# Отредактировать .env
+# Specific commands
+python utils/view_data.py overview
+python utils/view_data.py events 10 cinema
+python utils/view_data.py search "Pushkin"
+python utils/view_data.py categories
 
-# 4. База данных совместима, миграция не требуется
-# 5. Запустить новую версию
-python src/main.py
+# Health check of all services
+python run_parser.py health
+
+# Direct connection to MongoDB
+docker exec -it afisha_mongodb mongosh -u admin -p password123
 ```
 
-## 📚 Документация
+### Web Dashboard (Planned)
 
-- � **[ARCHITECTURE.md](ARCHITECTURE.md)** - Подробности архитектуры
-- ⚙️ **[CONFIG.md](CONFIG.md)** - Руководство по настройке
-- 🚀 **[DEPLOYMENT.md](DEPLOYMENT.md)** - Развертывание и эксплуатация
+-   📈 Real-time parsing graphs
+-   🎯 Success rates by category
+-   ⚡ Performance metrics
+-   🚨 Error monitoring
 
-## 🧪 Тестирование
+## 🧪 Testing
 
 ```bash
-# Демонстрация новых возможностей
-python demo.py
-
-# Запуск тестов (в разработке)
+# Run tests (in development)
 pytest tests/
 
-# Проверка типов
+# Check types with mypy
 mypy src/
 ```
 
-## �📄 Лицензия
+## 🤝 Contributing
 
-MIT License - используйте свободно для личных и коммерческих проектов.
+Contributions are welcome! Please follow these steps:
 
-## 🤝 Контрибьюция
+1.  Fork the repository.
+2.  Create a feature branch (`git checkout -b feature/amazing-feature`).
+3.  Commit your changes (`git commit -m 'Add amazing feature'`).
+4.  Push to the branch (`git push origin feature/amazing-feature`).
+5.  Open a Pull Request.
 
-Приветствуем вклад в развитие проекта:
+## 📄 License
 
-1. Fork репозитория
-2. Создайте feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit изменения (`git commit -m 'Add amazing feature'`)
-4. Push в branch (`git push origin feature/amazing-feature`)
-5. Откройте Pull Request
-
-## 👨‍💻 Автор
-
-Создано с ❤️ для эффективного парсинга событий Яндекс.Афиши
-
-**v2.0** - Современная архитектура для production использования
+This project is licensed under the MIT License. Use it freely for personal and commercial projects.

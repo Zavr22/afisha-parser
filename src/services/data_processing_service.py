@@ -10,21 +10,29 @@ from ..exceptions.service_exceptions import ServiceException
 
 
 class DataProcessingService(LoggerMixin):
-    """Service for processing and validating scraped event data."""
+    """A service responsible for cleaning, validating, and transforming raw event data.
+
+    This service ensures that data scraped from various sources is normalized
+    and conforms to the expected `Event` model before being used elsewhere
+    in the application.
+    """
     
     def __init__(self):
-        """Initialize the data processing service."""
+        """Initializes the DataProcessingService."""
         pass
     
     async def process_events(self, raw_events: List[Union[Dict[str, Any], Event, EventCreate]]) -> List[Event]:
-        """
-        Process and validate a list of raw event data.
-        
+        """Processes a list of raw event data, validating and cleaning each one.
+
+        This method iterates through a list of raw events and processes them
+        individually. Events that fail processing are skipped.
+
         Args:
-            raw_events: List of raw event dictionaries
-            
+            raw_events: A list of raw event objects, which can be dictionaries
+                        or Pydantic models.
+
         Returns:
-            List of validated Event instances
+            A list of validated and cleaned `Event` instances.
         """
         processed_events = []
         
@@ -45,14 +53,24 @@ class DataProcessingService(LoggerMixin):
         return processed_events
     
     async def process_single_event(self, raw_event: Union[Dict[str, Any], Event, EventCreate]) -> Event:
-        """
-        Process and validate a single event.
-        
+        """Processes and validates a single raw event.
+
+        This method performs several steps:
+        - Normalizes the input to a dictionary.
+        - Cleans and validates text fields like title, description, and venue.
+        - Validates the event URL.
+        - Extracts and normalizes the price and date.
+        - Validates and normalizes the category.
+        - Constructs and returns a validated `Event` instance.
+
         Args:
-            raw_event: Raw event dictionary
-            
+            raw_event: A single raw event object.
+
         Returns:
-            Validated Event instance or None if invalid
+            A validated `Event` instance.
+
+        Raises:
+            ValueError: If essential fields like title or URL are invalid.
         """
         try:
             # Normalize input to dict
@@ -106,14 +124,13 @@ class DataProcessingService(LoggerMixin):
             raise
     
     async def deduplicate_events(self, events: List[Event]) -> List[Event]:
-        """
-        Remove duplicate events based on URL.
-        
+        """Removes duplicate events from a list based on their URL.
+
         Args:
-            events: List of events
-            
+            events: A list of `Event` objects.
+
         Returns:
-            Deduplicated list of events
+            A new list of `Event` objects with duplicates removed.
         """
         seen_urls = set()
         unique_events = []
@@ -130,14 +147,14 @@ class DataProcessingService(LoggerMixin):
         return unique_events
     
     async def validate_event_batch(self, events: List[Event]) -> Dict[str, Any]:
-        """
-        Validate a batch of events and return statistics.
-        
+        """Analyzes a batch of events and returns statistics about their completeness.
+
         Args:
-            events: List of events to validate
-            
+            events: A list of `Event` objects to validate.
+
         Returns:
-            Validation statistics
+            A dictionary containing statistics, such as the count of events
+            with prices, venues, descriptions, and dates.
         """
         stats = {
             'total_events': len(events),

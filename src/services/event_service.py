@@ -23,15 +23,21 @@ from .captcha_service import CaptchaService
 
 
 class EventScrapingService(LoggerMixin):
-    """
-    Main service that orchestrates the event scraping process.
-    
-    Features:
-    - Session management and tracking
-    - Rate limiting and retry logic
-    - Data processing pipeline
-    - Error handling and recovery
-    - Progress monitoring
+    """Orchestrates the entire event scraping process from start to finish.
+
+    This service is the main entry point for initiating a scraping run. It manages
+    the lifecycle of a scraping session, coordinates between the scraper, data
+
+    processing, and storage services, and implements higher-level features like
+    rate limiting and retry logic.
+
+    Attributes:
+        storage_service: An instance of `StorageService` for database operations.
+        data_processing_service: An instance of `DataProcessingService` for cleaning data.
+        captcha_service: An instance of `CaptchaService` for handling CAPTCHAs.
+        rate_limiter: An instance of `RateLimiter` to control request frequency.
+        scraper: The current scraper instance being used.
+        current_session: The active `ScrapingSession` object.
     """
     
     def __init__(
@@ -41,14 +47,14 @@ class EventScrapingService(LoggerMixin):
         captcha_service: Optional[CaptchaService] = None,
         rate_limiter: Optional[RateLimiter] = None
     ):
-        """
-        Initialize the scraping service.
-        
+        """Initializes the EventScrapingService with its dependencies.
+
         Args:
-            storage_service: Service for data persistence
-            data_processing_service: Service for data processing
-            captcha_service: Service for CAPTCHA handling
-            rate_limiter: Rate limiter for requests
+            storage_service: An optional `StorageService` instance. If not provided,
+                             a default instance will be created.
+            data_processing_service: An optional `DataProcessingService` instance.
+            captcha_service: An optional `CaptchaService` instance.
+            rate_limiter: An optional `RateLimiter` instance.
         """
         self.storage_service = storage_service or StorageService()
         self.data_processing_service = data_processing_service or DataProcessingService()
@@ -67,14 +73,21 @@ class EventScrapingService(LoggerMixin):
     
     @asynccontextmanager
     async def scraping_session(self, **session_kwargs) -> AsyncIterator[ScrapingSession]:
-        """
-        Context manager for scraping sessions.
-        
+        """Provides an asynchronous context manager for managing a scraping session.
+
+        This method handles the creation, tracking, and finalization of a
+        `ScrapingSession`. It ensures that the session status is correctly
+        updated, whether the scraping process succeeds or fails.
+
         Args:
-            **session_kwargs: Additional session parameters
-            
+            **session_kwargs: Keyword arguments to be passed to the `ScrapingSessionCreate`
+                              model, such as 'categories'.
+
         Yields:
-            ScrapingSession: Active scraping session
+            The active `ScrapingSession` object.
+
+        Raises:
+            Exception: Propagates any exceptions that occur during the scraping process.
         """
         session_id = str(uuid.uuid4())
         
@@ -147,15 +160,28 @@ class EventScrapingService(LoggerMixin):
         categories: Optional[List[str]] = None,
         max_events_per_category: Optional[int] = None
     ) -> List[Event]:
-        """
-        Scrape all events from specified categories.
-        
+        """The main method to initiate and run the full scraping process.
+
+        This method orchestrates the following steps:
+        1. Starts a new scraping session.
+        2. Initializes the appropriate scraper.
+        3. Fetches the list of categories to be scraped.
+        4. Iterates through each category, scraping events.
+        5. Processes and validates the collected event data.
+        6. Saves the processed events to the database.
+        7. Updates the session with the final statistics.
+
         Args:
-            categories: List of categories to scrape (None for all)
-            max_events_per_category: Maximum events per category
-            
+            categories: An optional list of category names to scrape. If None, all
+                        available categories will be scraped.
+            max_events_per_category: An optional limit on the number of events to
+                                     scrape from each category.
+
         Returns:
-            List of scraped events
+            A list of the processed `Event` objects that were scraped.
+
+        Raises:
+            ServiceException: If the scraping process fails at a high level.
         """
         async with self.scraping_session(categories=categories) as session:
             try:
@@ -276,15 +302,20 @@ class EventScrapingService(LoggerMixin):
         category: Dict[str, Any], 
         max_events: Optional[int]
     ) -> AsyncIterator[Event]:
-        """
-        Scrape a single category with retry logic.
-        
+        """Wraps the category scraping process with retry logic.
+
+        If `scraper.scrape_category` fails, this method will automatically
+        retry the operation according to the configured backoff strategy.
+
         Args:
-            category: Category information
-            max_events: Maximum events to scrape
-            
+            category: The category dictionary to pass to the scraper.
+            max_events: The maximum number of events to scrape from the category.
+
         Yields:
-            Event instances from category
+            `Event` objects from the category.
+
+        Raises:
+            Exception: Propagates the exception from the scraper if all retries fail.
         """
         try:
             event_count = 0
@@ -317,7 +348,13 @@ class EventScrapingService(LoggerMixin):
         error: Exception, 
         context: Dict[str, Any]
     ) -> None:
-        """Record error in session."""
+        """A helper method to record an error in the current scraping session.
+
+        Args:
+            session: The `ScrapingSession` to which the error should be added.
+            error: The exception that occurred.
+            context: A dictionary providing context about where the error happened.
+        """
         if not session.errors:
             session.errors = []
         
@@ -329,27 +366,25 @@ class EventScrapingService(LoggerMixin):
         })
     
     async def get_session_stats(self, session_id: str) -> Optional[ScrapingStats]:
-        """
-        Get statistics for a specific session.
-        
+        """Retrieves the statistics for a given scraping session.
+
         Args:
-            session_id: Session identifier
-            
+            session_id: The unique identifier of the session.
+
         Returns:
-            Session statistics or None if not found
+            A `ScrapingStats` object, or None if the session is not found.
         """
         session = await self.storage_service.get_session(session_id)
         return session.stats if session else None
     
     async def cancel_session(self, session_id: str) -> bool:
-        """
-        Cancel an active scraping session.
-        
+        """Cancels a currently running scraping session.
+
         Args:
-            session_id: Session identifier
-            
+            session_id: The identifier of the session to cancel.
+
         Returns:
-            True if session was cancelled
+            True if the session was successfully cancelled, False otherwise.
         """
         if self.current_session and self.current_session.session_id == session_id:
             self.current_session.status = SessionStatus.CANCELLED
@@ -363,11 +398,13 @@ class EventScrapingService(LoggerMixin):
         return False
     
     async def health_check(self) -> Dict[str, Any]:
-        """
-        Perform health check of the scraping service.
-        
+        """Performs a health check on the service and its components.
+
+        This method checks the status of the storage service, the rate limiter,
+        and any active scraping session.
+
         Returns:
-            Health check results
+            A dictionary containing the health status of the service and its components.
         """
         health = {
             'service': 'EventScrapingService',

@@ -11,17 +11,19 @@ from ..exceptions import ValidationException
 
 
 def validate_event_data(event_data: Dict[str, Any]) -> Dict[str, Any]:
-    """
-    Validate and clean event data.
-    
+    """Validates raw event data by attempting to create an `EventCreate` model.
+
+    This function serves as a high-level validator that leverages the Pydantic
+    model's built-in validation rules.
+
     Args:
-        event_data: Raw event data
-        
+        event_data: A dictionary of raw event data.
+
     Returns:
-        Validated and cleaned event data
-        
+        A dictionary of the validated event data.
+
     Raises:
-        ValidationException: If validation fails
+        ValidationException: If the data fails to validate against the `EventCreate` model.
     """
     try:
         # Create EventCreate instance for validation
@@ -36,14 +38,16 @@ def validate_event_data(event_data: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def sanitize_html(text: str) -> str:
-    """
-    Sanitize HTML content, removing dangerous elements.
-    
+    """Removes potentially dangerous HTML elements like <script> and <style> tags.
+
+    This function also strips all other HTML tags, keeping only the text content,
+    and normalizes whitespace.
+
     Args:
-        text: HTML text to sanitize
-        
+        text: The HTML string to sanitize.
+
     Returns:
-        Sanitized text
+        The sanitized text content.
     """
     if not text:
         return text
@@ -65,14 +69,13 @@ def sanitize_html(text: str) -> str:
 
 
 def validate_url(url: str) -> bool:
-    """
-    Validate URL format.
-    
+    """Validates that a string is a well-formed HTTP or HTTPS URL.
+
     Args:
-        url: URL to validate
-        
+        url: The URL string to validate.
+
     Returns:
-        True if URL is valid
+        True if the URL is valid, False otherwise.
     """
     if not url:
         return False
@@ -89,14 +92,13 @@ def validate_url(url: str) -> bool:
 
 
 def validate_price(price: str) -> bool:
-    """
-    Validate price format.
-    
+    """Validates if a string matches common price formats.
+
     Args:
-        price: Price string to validate
-        
+        price: The price string to validate.
+
     Returns:
-        True if price format is valid
+        True if the price string is considered valid, False otherwise.
     """
     if not price:
         return True  # Price is optional
@@ -116,14 +118,16 @@ def validate_price(price: str) -> bool:
 
 
 def validate_category(category: str) -> bool:
-    """
-    Validate category name.
-    
+    """Validates a category name.
+
+    It checks if the category is one of the predefined valid categories or is a
+    non-empty string.
+
     Args:
-        category: Category to validate
-        
+        category: The category name to validate.
+
     Returns:
-        True if category is valid
+        True if the category is valid, False otherwise.
     """
     if not category:
         return False
@@ -138,14 +142,13 @@ def validate_category(category: str) -> bool:
 
 
 def validate_date_string(date_str: str) -> bool:
-    """
-    Validate date string format.
-    
+    """Validates if a string appears to be a reasonable date or time format.
+
     Args:
-        date_str: Date string to validate
-        
+        date_str: The date string to validate.
+
     Returns:
-        True if date format is reasonable
+        True if the string matches a common date/time pattern, False otherwise.
     """
     if not date_str:
         return True  # Date is optional
@@ -164,14 +167,17 @@ def validate_date_string(date_str: str) -> bool:
 
 
 def clean_and_validate_event(raw_event: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-    """
-    Clean and validate a single event.
-    
+    """Performs a comprehensive cleaning and validation of a single raw event dictionary.
+
+    This function checks for required fields, cleans HTML, validates URLs and
+    other fields, and truncates long text fields.
+
     Args:
-        raw_event: Raw event data from scraper
-        
+        raw_event: A dictionary of raw event data.
+
     Returns:
-        Cleaned and validated event data or None if invalid
+        A cleaned and validated dictionary of event data, or None if the
+        event is considered invalid.
     """
     if not raw_event or not isinstance(raw_event, dict):
         return None
@@ -247,14 +253,13 @@ def clean_and_validate_event(raw_event: Dict[str, Any]) -> Optional[Dict[str, An
 
 
 def batch_validate_events(events: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """
-    Validate a batch of events.
-    
+    """Validates a batch of raw event dictionaries.
+
     Args:
-        events: List of raw event data
-        
+        events: A list of raw event dictionaries.
+
     Returns:
-        List of validated events (may be shorter than input)
+        A new list containing only the events that passed validation.
     """
     validated_events = []
     
@@ -271,14 +276,13 @@ def batch_validate_events(events: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 
 
 def deduplicate_events(events: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """
-    Remove duplicate events based on URL.
-    
+    """Removes duplicate events from a list based on their URL.
+
     Args:
-        events: List of events
-        
+        events: A list of event dictionaries.
+
     Returns:
-        Deduplicated list of events
+        A new list of event dictionaries with duplicates removed.
     """
     seen_urls = set()
     unique_events = []
@@ -293,14 +297,15 @@ def deduplicate_events(events: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 
 
 def validate_scraping_config(config_dict: Dict[str, Any]) -> bool:
-    """
-    Validate scraping configuration.
-    
+    """Validates a dictionary containing scraping configuration.
+
+    This function checks for the presence and validity of required configuration fields.
+
     Args:
-        config_dict: Configuration dictionary
-        
+        config_dict: The dictionary of configuration to validate.
+
     Returns:
-        True if configuration is valid
+        True if the configuration is valid, False otherwise.
     """
     required_fields = ['base_url', 'max_categories', 'captcha_wait_timeout']
     

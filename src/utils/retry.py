@@ -26,7 +26,16 @@ logger = structlog.get_logger(__name__)
 
 @dataclass
 class RetryConfig:
-    """Configuration for retry behavior."""
+    """A dataclass for configuring retry behavior.
+
+    Attributes:
+        max_attempts: The maximum number of times to attempt an operation.
+        base_delay: The initial delay in seconds for the first retry.
+        max_delay: The maximum possible delay between retries.
+        exponential_base: The base for the exponential backoff calculation.
+        jitter: A flag to enable or disable random jitter in the delay.
+        retryable_exceptions: A tuple of exception types that should trigger a retry.
+    """
     
     max_attempts: int = 3
     base_delay: float = 1.0
@@ -44,7 +53,7 @@ class RetryConfig:
     )
     
     def __post_init__(self):
-        """Validate configuration."""
+        """Validates the configuration after initialization."""
         if self.max_attempts < 1:
             raise ValueError("max_attempts must be at least 1")
         if self.base_delay < 0:
@@ -57,15 +66,18 @@ def retry_with_backoff(
     config: Optional[RetryConfig] = None,
     logger_name: Optional[str] = None
 ) -> Callable:
-    """
-    Decorator for adding retry logic with exponential backoff.
-    
+    """A decorator that adds exponential backoff retry logic to a function.
+
+    This decorator can be applied to both synchronous and asynchronous functions.
+    It automatically detects the function type and applies the appropriate
+    retry wrapper.
+
     Args:
-        config: Retry configuration
-        logger_name: Logger name for retry events
-        
+        config: An optional `RetryConfig` instance to customize the retry behavior.
+        logger_name: An optional name for the logger to use for retry messages.
+
     Returns:
-        Decorated function with retry logic
+        A decorated function with retry capabilities.
     """
     if config is None:
         config = RetryConfig()
@@ -138,16 +150,15 @@ def simple_retry(
     delay: float = 1.0,
     exceptions: Tuple[Type[Exception], ...] = (Exception,)
 ) -> Callable:
-    """
-    Simple retry decorator without exponential backoff.
-    
+    """A simple retry decorator that uses a fixed delay between attempts.
+
     Args:
-        max_attempts: Maximum number of attempts
-        delay: Fixed delay between attempts
-        exceptions: Exception types to retry on
-        
+        max_attempts: The maximum number of times to attempt the function.
+        delay: The fixed delay in seconds between retries.
+        exceptions: A tuple of exception types that should trigger a retry.
+
     Returns:
-        Decorated function
+        A decorated function with simple retry logic.
     """
     def decorator(func: Callable) -> Callable:
         @wraps(func)
@@ -185,7 +196,16 @@ def simple_retry(
 
 
 class RetryManager:
-    """Manager for retry operations with statistics tracking."""
+    """A class for managing and tracking retry operations programmatically.
+
+    Unlike the decorators, this class allows for more explicit control over
+    retrying operations and provides methods for tracking statistics about
+    the retries.
+
+    Attributes:
+        config: The `RetryConfig` to use for the managed operations.
+        stats: A dictionary for tracking retry statistics.
+    """
     
     def __init__(self, config: Optional[RetryConfig] = None):
         self.config = config or RetryConfig()
@@ -197,13 +217,32 @@ class RetryManager:
         }
         self.logger = structlog.get_logger(self.__class__.__name__)
     
+    def __init__(self, config: Optional[RetryConfig] = None):
+        """Initializes the RetryManager.
+
+        Args:
+            config: An optional `RetryConfig` instance.
+        """
+        self.config = config or RetryConfig()
+        self.stats = {
+            'total_attempts': 0,
+            'successful_operations': 0,
+            'failed_operations': 0,
+            'total_retry_time': 0.0
+        }
+        self.logger = structlog.get_logger(self.__class__.__name__)
+
     def reset_stats(self) -> None:
-        """Reset retry statistics."""
+        """Resets the retry statistics to their initial state."""
         self.stats = {key: 0 if not isinstance(value, float) else 0.0 
                      for key, value in self.stats.items()}
     
     def get_success_rate(self) -> float:
-        """Get success rate as percentage."""
+        """Calculates the success rate of the managed operations.
+
+        Returns:
+            The success rate as a percentage.
+        """
         total_ops = self.stats['successful_operations'] + self.stats['failed_operations']
         if total_ops == 0:
             return 100.0
@@ -215,16 +254,21 @@ class RetryManager:
         *args, 
         **kwargs
     ) -> Any:
-        """
-        Execute operation with retry logic and statistics tracking.
-        
+        """Executes an awaitable operation with the configured retry logic.
+
+        This method will track statistics for the operation and handle the
+        retry loop.
+
         Args:
-            operation: Async operation to execute
-            *args: Operation arguments
-            **kwargs: Operation keyword arguments
-            
+            operation: The awaitable operation to execute.
+            *args: Positional arguments to pass to the operation.
+            **kwargs: Keyword arguments to pass to the operation.
+
         Returns:
-            Operation result
+            The result of the operation if it succeeds.
+
+        Raises:
+            Exception: The exception from the operation if all retries fail.
         """
         start_time = time.time()
         

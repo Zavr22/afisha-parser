@@ -5,7 +5,13 @@ from pydantic import BaseModel, Field, HttpUrl, field_validator
 
 
 class CategoryBase(BaseModel):
-    """Base category model."""
+    """Represents the basic fields of a category.
+
+    Attributes:
+        name: The unique identifier for the category (e.g., 'cinema').
+        title: The human-readable title of the category (e.g., 'Cinema').
+        url: The URL to the category page.
+    """
     
     name: str = Field(..., min_length=1, max_length=100, description="Category identifier")
     title: str = Field(..., min_length=1, max_length=200, description="Category display title")
@@ -14,7 +20,16 @@ class CategoryBase(BaseModel):
     @field_validator('name')
     @classmethod
     def validate_name(cls, v):
-        """Validate and normalize category name."""
+        """Validates and normalizes the category name.
+
+        The name is converted to lowercase and spaces/hyphens are replaced with underscores.
+
+        Args:
+            v: The category name to validate.
+
+        Returns:
+            The normalized category name.
+        """
         if not v or not v.strip():
             raise ValueError("Category name cannot be empty")
         # Normalize to lowercase with underscores
@@ -23,14 +38,29 @@ class CategoryBase(BaseModel):
     @field_validator('title')
     @classmethod
     def validate_title(cls, v):
-        """Validate category title."""
+        """Validates the category title to ensure it is not empty.
+
+        Args:
+            v: The category title to validate.
+
+        Returns:
+            The stripped category title.
+        """
         if not v or not v.strip():
             raise ValueError("Category title cannot be empty")
         return v.strip()
 
 
 class CategoryCreate(CategoryBase):
-    """Model for creating categories."""
+    """A model for creating a new category.
+
+    Inherits from `CategoryBase` and adds fields required for creation.
+
+    Attributes:
+        description: A description of the category.
+        priority: The parsing priority for the category (higher is more important).
+        enabled: A flag indicating if the category should be scraped.
+    """
     
     description: Optional[str] = Field(None, max_length=1000, description="Category description")
     priority: Optional[int] = Field(0, ge=0, le=100, description="Parsing priority (0-100)")
@@ -38,7 +68,17 @@ class CategoryCreate(CategoryBase):
 
 
 class Category(CategoryBase):
-    """Complete category model."""
+    """Represents a complete category, including metadata.
+
+    Inherits from `CategoryBase` and adds operational and metadata fields.
+
+    Attributes:
+        description: A description of the category.
+        priority: The parsing priority.
+        enabled: Whether the category is active for scraping.
+        event_count: The number of events found in this category.
+        last_scraped: The timestamp of the last time this category was scraped.
+    """
     
     description: Optional[str] = Field(None, max_length=1000)
     priority: int = Field(0, ge=0, le=100)
@@ -53,7 +93,13 @@ class Category(CategoryBase):
 
 
 class Selection(BaseModel):
-    """Model for category selections/subcategories."""
+    """Represents a subcategory or a curated selection within a main category.
+
+    Attributes:
+        name: The name of the selection.
+        url: The URL of the selection page.
+        category: The name of the parent category this selection belongs to.
+    """
     
     name: str = Field(..., min_length=1, max_length=200, description="Selection name")
     url: HttpUrl = Field(..., description="Selection URL")
@@ -62,6 +108,14 @@ class Selection(BaseModel):
     @field_validator('name')
     @classmethod
     def validate_name(cls, v):
+        """Validates the selection name to ensure it is not empty.
+
+        Args:
+            v: The selection name to validate.
+
+        Returns:
+            The stripped selection name.
+        """
         if not v or not v.strip():
             raise ValueError("Selection name cannot be empty")
         return v.strip()

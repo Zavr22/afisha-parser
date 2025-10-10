@@ -7,14 +7,19 @@ import html
 
 
 def clean_text(text: Optional[str]) -> Optional[str]:
-    """
-    Clean and normalize text content.
-    
+    """Cleans and normalizes a string by removing unwanted characters and whitespace.
+
+    This function performs several cleaning steps:
+    - Decodes HTML entities.
+    - Normalizes whitespace.
+    - Removes ASCII control characters.
+    - Removes zero-width characters.
+
     Args:
-        text: Input text to clean
-        
+        text: The input string to clean.
+
     Returns:
-        Cleaned text or None if input was None/empty
+        The cleaned string, or None if the input is empty or not a string.
     """
     if not text or not isinstance(text, str):
         return None
@@ -35,14 +40,13 @@ def clean_text(text: Optional[str]) -> Optional[str]:
 
 
 def normalize_whitespace(text: str) -> str:
-    """
-    Normalize whitespace in text.
-    
+    """Replaces multiple whitespace characters and newlines with a single space or newline.
+
     Args:
-        text: Input text
-        
+        text: The input string.
+
     Returns:
-        Text with normalized whitespace
+        The string with normalized whitespace.
     """
     if not text:
         return text
@@ -57,14 +61,16 @@ def normalize_whitespace(text: str) -> str:
 
 
 def extract_price(text: str) -> Optional[str]:
-    """
-    Extract price information from text.
-    
+    """Extracts price information from a string.
+
+    This function searches for various patterns that indicate a price, such as
+    currency symbols (₽) and keywords (e.g., 'руб', 'бесплатно').
+
     Args:
-        text: Text containing price information
-        
+        text: The string to extract the price from.
+
     Returns:
-        Extracted price string or None
+        A string representing the extracted price, or None if no price is found.
     """
     if not text:
         return None
@@ -101,14 +107,16 @@ def extract_price(text: str) -> Optional[str]:
 
 
 def extract_date(text: str) -> Optional[str]:
-    """
-    Extract date information from text.
-    
+    """Extracts date and time information from a string.
+
+    This function looks for various common date and time formats, including
+    full dates, relative dates (e.g., 'сегодня'), and times.
+
     Args:
-        text: Text containing date information
-        
+        text: The string to extract the date from.
+
     Returns:
-        Extracted date string or None
+        A string representing the first found date or time, or None.
     """
     if not text:
         return None
@@ -149,14 +157,16 @@ def extract_date(text: str) -> Optional[str]:
 
 
 def sanitize_filename(filename: str) -> str:
-    """
-    Sanitize filename for safe file system usage.
-    
+    """Sanitizes a string to make it a safe filename.
+
+    This function removes or replaces characters that are not allowed in
+    filenames on most operating systems.
+
     Args:
-        filename: Original filename
-        
+        filename: The original filename string.
+
     Returns:
-        Sanitized filename
+        The sanitized filename.
     """
     if not filename:
         return "unnamed"
@@ -176,16 +186,15 @@ def sanitize_filename(filename: str) -> str:
 
 
 def truncate_text(text: str, max_length: int, suffix: str = "...") -> str:
-    """
-    Truncate text to maximum length with suffix.
-    
+    """Truncates a string to a specified maximum length, adding a suffix if truncated.
+
     Args:
-        text: Text to truncate
-        max_length: Maximum length including suffix
-        suffix: Suffix to add when truncating
-        
+        text: The string to truncate.
+        max_length: The maximum length of the returned string (including the suffix).
+        suffix: The suffix to append to the string if it is truncated.
+
     Returns:
-        Truncated text
+        The truncated string.
     """
     if not text or len(text) <= max_length:
         return text
@@ -194,14 +203,13 @@ def truncate_text(text: str, max_length: int, suffix: str = "...") -> str:
 
 
 def extract_numbers(text: str) -> List[int]:
-    """
-    Extract all numbers from text.
-    
+    """Extracts all integer numbers from a string.
+
     Args:
-        text: Input text
-        
+        text: The input string.
+
     Returns:
-        List of extracted numbers
+        A list of integers found in the string.
     """
     if not text:
         return []
@@ -211,14 +219,13 @@ def extract_numbers(text: str) -> List[int]:
 
 
 def contains_cyrillic(text: str) -> bool:
-    """
-    Check if text contains Cyrillic characters.
-    
+    """Checks if a string contains any Cyrillic characters.
+
     Args:
-        text: Text to check
-        
+        text: The string to check.
+
     Returns:
-        True if text contains Cyrillic characters
+        True if the string contains Cyrillic characters, False otherwise.
     """
     if not text:
         return False
@@ -227,14 +234,13 @@ def contains_cyrillic(text: str) -> bool:
 
 
 def extract_phone_numbers(text: str) -> List[str]:
-    """
-    Extract phone numbers from text.
-    
+    """Extracts Russian-style phone numbers from a string.
+
     Args:
-        text: Text to search
-        
+        text: The string to search for phone numbers.
+
     Returns:
-        List of phone numbers found
+        A list of phone number strings found in the text.
     """
     if not text:
         return []
@@ -255,14 +261,13 @@ def extract_phone_numbers(text: str) -> List[str]:
 
 
 def extract_emails(text: str) -> List[str]:
-    """
-    Extract email addresses from text.
-    
+    """Extracts email addresses from a string.
+
     Args:
-        text: Text to search
-        
+        text: The string to search for email addresses.
+
     Returns:
-        List of email addresses found
+        A list of email address strings found in the text.
     """
     if not text:
         return []
@@ -272,14 +277,13 @@ def extract_emails(text: str) -> List[str]:
 
 
 def extract_urls(text: str) -> List[str]:
-    """
-    Extract URLs from text.
-    
+    """Extracts URLs from a string.
+
     Args:
-        text: Text to search
-        
+        text: The string to search for URLs.
+
     Returns:
-        List of URLs found
+        A list of URL strings found in the text.
     """
     if not text:
         return []
@@ -289,14 +293,13 @@ def extract_urls(text: str) -> List[str]:
 
 
 def remove_emojis(text: str) -> str:
-    """
-    Remove emoji characters from text.
-    
+    """Removes emoji characters from a string.
+
     Args:
-        text: Input text
-        
+        text: The input string.
+
     Returns:
-        Text with emojis removed
+        The string with emoji characters removed.
     """
     if not text:
         return text

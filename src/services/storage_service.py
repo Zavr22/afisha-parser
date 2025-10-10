@@ -11,14 +11,26 @@ from ..exceptions.database_exceptions import DatabaseException
 
 
 class StorageService(LoggerMixin):
-    """Service for handling database storage operations."""
+    """A service for handling all database storage operations for events and sessions.
+
+    This service abstracts the direct database interactions, providing a clean
+    interface for saving, updating, and retrieving data from MongoDB. It also
+    manages the database connection and ensures that necessary indexes are created.
+
+    Attributes:
+        db_connection: An instance of `AsyncDatabaseConnection` for connecting to the database.
+    """
     
     def __init__(self):
-        """Initialize the storage service."""
+        """Initializes the StorageService."""
         self.db_connection: Optional[AsyncDatabaseConnection] = None
     
     async def initialize(self) -> None:
-        """Initialize database connection."""
+        """Initializes the database connection and ensures indexes are set up.
+
+        Raises:
+            DatabaseException: If the initialization of the storage service fails.
+        """
         try:
             self.db_connection = AsyncDatabaseConnection()
             await self.db_connection.connect()
@@ -30,20 +42,25 @@ class StorageService(LoggerMixin):
             raise DatabaseException(f"Storage initialization failed: {e}")
     
     async def cleanup(self) -> None:
-        """Clean up database connection."""
+        """Closes the database connection."""
         if self.db_connection:
             await self.db_connection.disconnect()
             self.db_connection = None
     
     async def save_event(self, event: Event) -> bool:
-        """
-        Save a single event to database.
-        
+        """Saves a single event to the database.
+
+        If an event with the same URL already exists, it will be updated.
+        Otherwise, a new event will be inserted.
+
         Args:
-            event: Event to save
-            
+            event: The `Event` object to save.
+
         Returns:
-            True if saved successfully
+            True if a new event was inserted, False if an existing event was updated.
+
+        Raises:
+            DatabaseException: If the save operation fails.
         """
         if not self.db_connection:
             await self.initialize()
@@ -73,7 +90,12 @@ class StorageService(LoggerMixin):
             raise DatabaseException(f"Event save failed: {e}")
 
     async def _ensure_indexes(self) -> None:
-        """Create necessary database indexes if they do not exist."""
+        """Ensures that the required indexes are created on the database collections.
+
+        This method creates a unique index on the `url` field of the `events`
+        collection to prevent duplicate entries, as well as other indexes to
+        improve query performance.
+        """
         try:
             db = self.db_connection.database
             # Unique index for URL to prevent duplicates
@@ -87,14 +109,19 @@ class StorageService(LoggerMixin):
             # Do not raise here to allow app to continue; duplicates still prevented at app layer
     
     async def save_events_batch(self, events: List[Event]) -> int:
-        """
-        Save multiple events to database.
-        
+        """Saves a batch of events to the database using efficient bulk operations.
+
+        This method separates new events from existing ones and performs a
+        `bulk_write` operation to insert the new events and update the existing ones.
+
         Args:
-            events: List of events to save
-            
+            events: A list of `Event` objects to save.
+
         Returns:
-            Number of new events saved
+            The number of new events that were inserted into the database.
+
+        Raises:
+            DatabaseException: If the batch save operation fails.
         """
         if not events:
             return 0
@@ -155,7 +182,11 @@ class StorageService(LoggerMixin):
             raise DatabaseException(f"Batch save failed: {e}")
     
     async def get_event_count(self) -> int:
-        """Get total number of events in database."""
+        """Retrieves the total number of events in the database.
+
+        Returns:
+            The total count of events as an integer.
+        """
         if not self.db_connection:
             await self.initialize()
         
@@ -167,7 +198,11 @@ class StorageService(LoggerMixin):
             return 0
     
     async def get_categories_stats(self) -> Dict[str, int]:
-        """Get event count by category."""
+        """Retrieves statistics on the number of events per category.
+
+        Returns:
+            A dictionary where keys are category names and values are the event counts.
+        """
         if not self.db_connection:
             await self.initialize()
         
@@ -186,7 +221,14 @@ class StorageService(LoggerMixin):
             return {}
     
     async def save_session(self, session: ScrapingSession) -> None:
-        """Save scraping session to database."""
+        """Saves a new scraping session to the database.
+
+        Args:
+            session: The `ScrapingSession` object to save.
+
+        Raises:
+            DatabaseException: If the save operation fails.
+        """
         if not self.db_connection:
             await self.initialize()
         
@@ -199,7 +241,14 @@ class StorageService(LoggerMixin):
             raise DatabaseException(f"Session save failed: {e}")
     
     async def update_session(self, session: ScrapingSession) -> None:
-        """Update existing scraping session."""
+        """Updates an existing scraping session in the database.
+
+        Args:
+            session: The `ScrapingSession` object to update.
+
+        Raises:
+            DatabaseException: If the update operation fails.
+        """
         if not self.db_connection:
             await self.initialize()
         
@@ -215,7 +264,14 @@ class StorageService(LoggerMixin):
             raise DatabaseException(f"Session update failed: {e}")
     
     async def get_session(self, session_id: str) -> Optional[ScrapingSession]:
-        """Get scraping session by ID."""
+        """Retrieves a scraping session from the database by its ID.
+
+        Args:
+            session_id: The unique identifier of the session to retrieve.
+
+        Returns:
+            A `ScrapingSession` object if found, otherwise None.
+        """
         if not self.db_connection:
             await self.initialize()
         
@@ -228,7 +284,13 @@ class StorageService(LoggerMixin):
             return None
     
     async def health_check(self) -> Dict[str, Any]:
-        """Perform storage health check."""
+        """Performs a health check on the storage service.
+
+        This method verifies the database connection and retrieves basic statistics.
+
+        Returns:
+            A dictionary containing the health status and other relevant information.
+        """
         try:
             if not self.db_connection:
                 await self.initialize()

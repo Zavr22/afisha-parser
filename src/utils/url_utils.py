@@ -6,15 +6,21 @@ import re
 
 
 def normalize_url(url: str, base_url: Optional[str] = None) -> Optional[str]:
-    """
-    Normalize and clean URL.
-    
+    """Normalizes and cleans a URL.
+
+    This function performs several normalization steps:
+    - Resolves relative URLs against a base URL.
+    - Ensures a scheme is present.
+    - Converts the domain to lowercase and removes 'www.'
+    - Removes common tracking parameters from the query string.
+    - Removes the URL fragment.
+
     Args:
-        url: URL to normalize
-        base_url: Base URL for relative URLs
-        
+        url: The URL string to normalize.
+        base_url: An optional base URL to resolve relative URLs.
+
     Returns:
-        Normalized URL or None if invalid
+        The normalized URL string, or None if the URL is invalid.
     """
     if not url or not isinstance(url, str):
         return None
@@ -75,14 +81,13 @@ def normalize_url(url: str, base_url: Optional[str] = None) -> Optional[str]:
 
 
 def is_valid_url(url: str) -> bool:
-    """
-    Check if URL is valid.
-    
+    """Checks if a string is a valid HTTP/HTTPS URL.
+
     Args:
-        url: URL to validate
-        
+        url: The URL string to validate.
+
     Returns:
-        True if URL is valid
+        True if the URL is valid, False otherwise.
     """
     if not url or not isinstance(url, str):
         return False
@@ -101,14 +106,15 @@ def is_valid_url(url: str) -> bool:
 
 
 def extract_domain(url: str) -> Optional[str]:
-    """
-    Extract domain from URL.
-    
+    """Extracts the domain name from a URL.
+
+    The domain is converted to lowercase and the 'www.' prefix is removed.
+
     Args:
-        url: URL to extract domain from
-        
+        url: The URL to extract the domain from.
+
     Returns:
-        Domain string or None if invalid
+        The extracted domain name as a string, or None if the URL is invalid.
     """
     if not url:
         return None
@@ -132,15 +138,14 @@ def extract_domain(url: str) -> Optional[str]:
 
 
 def is_same_domain(url1: str, url2: str) -> bool:
-    """
-    Check if two URLs are from the same domain.
-    
+    """Checks if two URLs belong to the same domain.
+
     Args:
-        url1: First URL
-        url2: Second URL
-        
+        url1: The first URL.
+        url2: The second URL.
+
     Returns:
-        True if same domain
+        True if the URLs share the same domain, False otherwise.
     """
     domain1 = extract_domain(url1)
     domain2 = extract_domain(url2)
@@ -149,16 +154,15 @@ def is_same_domain(url1: str, url2: str) -> bool:
 
 
 def build_url(base_url: str, path: str, **params) -> str:
-    """
-    Build URL from base URL, path, and query parameters.
-    
+    """Constructs a URL from a base URL, a path, and query parameters.
+
     Args:
-        base_url: Base URL
-        path: URL path
-        **params: Query parameters
-        
+        base_url: The base URL (e.g., 'https://example.com').
+        path: The path component of the URL (e.g., '/search').
+        **params: Keyword arguments to be used as query parameters.
+
     Returns:
-        Complete URL
+        The fully constructed URL string.
     """
     # Ensure base_url doesn't end with slash and path starts with slash
     base_url = base_url.rstrip('/')
@@ -178,14 +182,13 @@ def build_url(base_url: str, path: str, **params) -> str:
 
 
 def is_yandex_afisha_url(url: str) -> bool:
-    """
-    Check if URL is from Yandex Afisha.
-    
+    """Checks if a URL belongs to the Yandex.Afisha domain.
+
     Args:
-        url: URL to check
-        
+        url: The URL to check.
+
     Returns:
-        True if Yandex Afisha URL
+        True if the URL is a Yandex.Afisha URL, False otherwise.
     """
     if not url:
         return False
@@ -195,14 +198,13 @@ def is_yandex_afisha_url(url: str) -> bool:
 
 
 def extract_event_id_from_url(url: str) -> Optional[str]:
-    """
-    Extract event ID from Yandex Afisha URL.
-    
+    """Extracts the event name (ID) from a Yandex.Afisha event URL.
+
     Args:
-        url: Yandex Afisha event URL
-        
+        url: The Yandex.Afisha event URL.
+
     Returns:
-        Event ID or None if not found
+        The event ID string, or None if it cannot be extracted.
     """
     if not url or not is_yandex_afisha_url(url):
         return None
@@ -225,14 +227,13 @@ def extract_event_id_from_url(url: str) -> Optional[str]:
 
 
 def get_category_from_url(url: str) -> Optional[str]:
-    """
-    Extract category from Yandex Afisha URL.
-    
+    """Extracts the category name from a Yandex.Afisha URL.
+
     Args:
-        url: Yandex Afisha URL
-        
+        url: The Yandex.Afisha URL.
+
     Returns:
-        Category name or None if not found
+        The category name string, or None if it cannot be extracted.
     """
     if not url or not is_yandex_afisha_url(url):
         return None
@@ -254,15 +255,17 @@ def get_category_from_url(url: str) -> Optional[str]:
 
 
 def clean_url_for_display(url: str, max_length: int = 60) -> str:
-    """
-    Clean URL for display purposes.
-    
+    """Cleans and truncates a URL for display purposes.
+
+    This function removes the 'www.' prefix and truncates the path to fit
+    within the specified maximum length.
+
     Args:
-        url: URL to clean
-        max_length: Maximum display length
-        
+        url: The URL to clean.
+        max_length: The maximum length of the displayed URL.
+
     Returns:
-        Cleaned URL for display
+        A cleaned and potentially truncated URL string.
     """
     if not url:
         return ""
@@ -302,14 +305,13 @@ def clean_url_for_display(url: str, max_length: int = 60) -> str:
 
 
 def is_image_url(url: str) -> bool:
-    """
-    Check if URL points to an image.
-    
+    """Checks if a URL appears to point to an image file based on its extension.
+
     Args:
-        url: URL to check
-        
+        url: The URL to check.
+
     Returns:
-        True if URL appears to be an image
+        True if the URL has a common image file extension, False otherwise.
     """
     if not url:
         return False
@@ -326,15 +328,14 @@ def is_image_url(url: str) -> bool:
 
 
 def add_url_params(url: str, **params) -> str:
-    """
-    Add parameters to existing URL.
-    
+    """Adds or updates query parameters in a URL.
+
     Args:
-        url: Base URL
-        **params: Parameters to add
-        
+        url: The original URL.
+        **params: Keyword arguments representing the query parameters to add or update.
+
     Returns:
-        URL with added parameters
+        The new URL with the added or updated parameters.
     """
     if not url:
         return url
