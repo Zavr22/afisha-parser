@@ -1,5 +1,10 @@
 """
-Telegram channels scraper implementation (web summary pages).
+A concrete implementation of `AfishaScraper` for scraping public Telegram
+channel web summary pages (e.g., `t.me/s/channelname`).
+
+This scraper does not use a full browser but instead relies on `requests` to
+fetch the HTML and `BeautifulSoup` to parse it. It is lightweight and suitable
+for sources that do not heavily rely on JavaScript for content rendering.
 """
 
 import asyncio
@@ -19,6 +24,16 @@ from ...utils.text_processing import clean_text, extract_price
 
 @dataclass
 class TelegramScraperConfig:
+    """
+    Configuration for the Telegram channel scraper.
+
+    Attributes:
+        channels_file: The path to the JSON file containing the list of channels.
+        user_agent: The User-Agent string to use for HTTP requests.
+        max_channels: The maximum number of channels to scrape from the file.
+        max_messages_per_channel: The maximum number of messages to parse from
+                                  each channel's page.
+    """
     channels_file: Path
     user_agent: str = (
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
@@ -30,7 +45,21 @@ class TelegramScraperConfig:
 
 
 class TelegramChannelScraper(AfishaScraper, LoggerMixin):
+    """
+    A scraper for fetching event-like messages from public Telegram channels.
+
+    This class implements the `AfishaScraper` interface where each Telegram
+    channel is treated as a "category". It scrapes the `t.me/s/...` web view
+    of a channel, which does not require a Telegram account or API key.
+    """
     def __init__(self, config: dict = None):
+        """
+        Initializes the TelegramChannelScraper.
+
+        Args:
+            config: A configuration dictionary. It must contain 'channels_file'
+                    and can optionally override other settings.
+        """
         super().__init__(config)
         channels_file = self.config.get('channels_file') or 'configs/telegram/channels.json'
         self.scraper_cfg = TelegramScraperConfig(
@@ -42,11 +71,13 @@ class TelegramChannelScraper(AfishaScraper, LoggerMixin):
         self.session: Optional[requests.Session] = None
 
     async def initialize(self) -> None:
+        """Initializes a `requests.Session` for making HTTP requests."""
         self.session = requests.Session()
         self.session.headers.update({'User-Agent': self.scraper_cfg.user_agent})
         self.logger.info("Telegram scraper initialized")
 
     async def cleanup(self) -> None:
+        """Closes the `requests.Session`."""
         if self.session:
             loop = asyncio.get_event_loop()
             await loop.run_in_executor(None, self.session.close)
@@ -54,6 +85,12 @@ class TelegramChannelScraper(AfishaScraper, LoggerMixin):
         self.logger.info("Telegram scraper cleaned up")
 
     def _load_channels(self) -> List[Dict[str, str]]:
+        """
+        Loads the list of channels to scrape from the configured JSON file.
+
+        Returns:
+            A list of dictionaries, where each dictionary represents a channel.
+        """
         import json
         if not self.scraper_cfg.channels_file.exists():
             self.logger.warning(f"Channels file not found: {self.scraper_cfg.channels_file}")
@@ -75,6 +112,12 @@ class TelegramChannelScraper(AfishaScraper, LoggerMixin):
 
     @retry_with_backoff(config=RetryConfig(max_attempts=3, base_delay=1.0))
     async def get_categories(self) -> List[Dict]:
+        """
+        Retrieves the list of Telegram channels, treating them as categories.
+
+        Returns:
+            A list of channel dictionaries, each conforming to the category format.
+        """
         channels = self._load_channels()
         if self.scraper_cfg.max_channels:
             channels = channels[: self.scraper_cfg.max_channels]
@@ -82,6 +125,18 @@ class TelegramChannelScraper(AfishaScraper, LoggerMixin):
         return channels
 
     def _fetch_channel_html_sync(self, channel: str) -> Optional[str]:
+        """
+        Synchronously fetches the HTML content of a channel's web summary page.
+
+        Args:
+            channel: The name of the channel.
+
+        Returns:
+            The HTML content of the page as a string.
+
+        Raises:
+            RuntimeError: If the HTTP request fails.
+        """
         if not self.session:
             self.session = requests.Session()
         url = f"https://t.me/s/{channel}"
@@ -91,6 +146,16 @@ class TelegramChannelScraper(AfishaScraper, LoggerMixin):
         return resp.text
 
     def _parse_channel_messages(self, html: str, channel: str) -> List[Dict]:
+        """
+        Parses the HTML of a channel page to extract individual messages.
+
+        Args:
+            html: The HTML content of the page.
+            channel: The name of the channel, used as the category.
+
+        Returns:
+            A list of dictionaries, where each dictionary represents a parsed message.
+        """
         soup = BeautifulSoup(html, 'lxml')
         items: List[Dict] = []
         for msg in soup.select('div.tgme_widget_message_wrap'):
@@ -131,6 +196,18 @@ class TelegramChannelScraper(AfishaScraper, LoggerMixin):
 
     @retry_with_backoff(config=RetryConfig(max_attempts=3, base_delay=1.0))
     async def scrape_category(self, category: Dict) -> AsyncIterator[EventCreate]:
+        """
+        Scrapes a single Telegram channel (treated as a category).
+
+        This method fetches the channel's web page, parses the messages, and
+        yields them as `EventCreate` objects.
+
+        Args:
+            category: A dictionary representing the channel to scrape.
+
+        Yields:
+            An `EventCreate` object for each parsed message.
+        """
         channel = category['name']
         self.logger.info(f"Scraping Telegram channel: {channel}")
         loop = asyncio.get_event_loop()
@@ -159,4 +236,13 @@ class TelegramChannelScraper(AfishaScraper, LoggerMixin):
                 continue
 
     async def scrape_event_details(self, event_url: str) -> Optional[Dict]:
+        """
+        Not implemented for the Telegram scraper.
+
+        This scraper gets all available information from the channel feed, so
+        visiting individual event URLs is not necessary.
+
+        Returns:
+            None.
+        """
         return None

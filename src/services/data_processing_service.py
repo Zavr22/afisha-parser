@@ -1,4 +1,11 @@
-"""Data processing service for event validation and cleaning."""
+"""
+A service responsible for cleaning, validating, and transforming raw scraped data
+into structured `Event` models.
+
+This service acts as a crucial step in the data pipeline, ensuring that data
+is consistent, clean, and valid before it is passed to other services, such
+as the storage service.
+"""
 
 from typing import List, Dict, Any, Union
 
@@ -10,21 +17,31 @@ from ..exceptions.service_exceptions import ServiceException
 
 
 class DataProcessingService(LoggerMixin):
-    """Service for processing and validating scraped event data."""
+    """
+    Provides methods for processing and validating scraped event data.
+
+    This class encapsulates the business logic for transforming raw dictionaries
+    or Pydantic models from scrapers into a canonical, validated `Event` format.
+    """
     
     def __init__(self):
-        """Initialize the data processing service."""
+        """Initializes the data processing service."""
         pass
     
     async def process_events(self, raw_events: List[Union[Dict[str, Any], Event, EventCreate]]) -> List[Event]:
         """
-        Process and validate a list of raw event data.
+        Processes and validates a list of raw event data items.
+
+        This method iterates through a list of events, processing each one
+        individually and collecting the ones that are valid.
         
         Args:
-            raw_events: List of raw event dictionaries
+            raw_events: A list of raw event data, where each item can be a
+                        dictionary, an `Event`, or an `EventCreate` model.
             
         Returns:
-            List of validated Event instances
+            A list of validated `Event` instances. Events that fail validation
+            are excluded.
         """
         processed_events = []
         
@@ -46,16 +63,22 @@ class DataProcessingService(LoggerMixin):
     
     async def process_single_event(self, raw_event: Union[Dict[str, Any], Event, EventCreate]) -> Event:
         """
-        Process and validate a single event.
+        Cleans, validates, and transforms a single raw event into an `Event` model.
+
+        This method applies various cleaning functions (e.g., for text, price)
+        and validation rules to ensure data quality.
         
         Args:
-            raw_event: Raw event dictionary
+            raw_event: A single raw event as a dictionary or Pydantic model.
             
         Returns:
-            Validated Event instance or None if invalid
+            A validated `Event` instance.
+
+        Raises:
+            ValueError: If essential fields like title or URL are missing or invalid.
         """
         try:
-            # Normalize input to dict
+            # Normalize input to a dictionary
             if hasattr(raw_event, 'dict'):
                 raw = raw_event.dict()
             else:
@@ -87,7 +110,7 @@ class DataProcessingService(LoggerMixin):
             if not category:
                 category = 'unknown'
             
-            # Create Event instance
+            # Create Event instance, enforcing field constraints
             event_data = {
                 'title': title[:500],  # Limit title length
                 'url': url,
@@ -107,13 +130,15 @@ class DataProcessingService(LoggerMixin):
     
     async def deduplicate_events(self, events: List[Event]) -> List[Event]:
         """
-        Remove duplicate events based on URL.
+        Removes duplicate events from a list based on their URL.
+
+        This method ensures that each event in the returned list has a unique URL.
         
         Args:
-            events: List of events
+            events: A list of `Event` instances.
             
         Returns:
-            Deduplicated list of events
+            A new list of `Event` instances with duplicates removed.
         """
         seen_urls = set()
         unique_events = []
@@ -131,13 +156,14 @@ class DataProcessingService(LoggerMixin):
     
     async def validate_event_batch(self, events: List[Event]) -> Dict[str, Any]:
         """
-        Validate a batch of events and return statistics.
+        Analyzes a batch of events and returns statistics about data completeness.
         
         Args:
-            events: List of events to validate
+            events: A list of `Event` instances to validate.
             
         Returns:
-            Validation statistics
+            A dictionary containing statistics, such as the count of events
+            with prices, venues, descriptions, and dates.
         """
         stats = {
             'total_events': len(events),

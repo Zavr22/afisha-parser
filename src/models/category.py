@@ -5,7 +5,18 @@ from pydantic import BaseModel, Field, HttpUrl, field_validator
 
 
 class CategoryBase(BaseModel):
-    """Base category model."""
+    """
+    A base model representing a category of events.
+
+    This model includes the essential information to identify and access a category
+    on the source website.
+
+    Attributes:
+        name: A unique identifier for the category (e.g., 'cinema', 'theatre').
+              This is often derived from the URL slug.
+        title: The human-readable title of the category (e.g., 'Cinema', 'Theatre').
+        url: The absolute URL to the category's main page.
+    """
     
     name: str = Field(..., min_length=1, max_length=100, description="Category identifier")
     title: str = Field(..., min_length=1, max_length=200, description="Category display title")
@@ -13,8 +24,22 @@ class CategoryBase(BaseModel):
     
     @field_validator('name')
     @classmethod
-    def validate_name(cls, v):
-        """Validate and normalize category name."""
+    def validate_name(cls, v: str) -> str:
+        """
+        Validates and normalizes the category name.
+
+        The name is converted to lowercase and spaces/hyphens are replaced with
+        underscores.
+
+        Args:
+            v: The category name to validate.
+
+        Returns:
+            The normalized category name.
+
+        Raises:
+            ValueError: If the name is empty or contains only whitespace.
+        """
         if not v or not v.strip():
             raise ValueError("Category name cannot be empty")
         # Normalize to lowercase with underscores
@@ -22,15 +47,38 @@ class CategoryBase(BaseModel):
     
     @field_validator('title')
     @classmethod
-    def validate_title(cls, v):
-        """Validate category title."""
+    def validate_title(cls, v: str) -> str:
+        """
+        Validates the category title.
+
+        Args:
+            v: The category title to validate.
+
+        Returns:
+            The stripped category title.
+
+        Raises:
+            ValueError: If the title is empty or contains only whitespace.
+        """
         if not v or not v.strip():
             raise ValueError("Category title cannot be empty")
         return v.strip()
 
 
 class CategoryCreate(CategoryBase):
-    """Model for creating categories."""
+    """
+    A model for creating a new category in the system.
+
+    This model extends `CategoryBase` with fields that are typically set upon
+    creation.
+
+    Attributes:
+        description: An optional, brief description of the category.
+        priority: A numerical priority for parsing, where a higher number
+                  indicates higher priority.
+        enabled: A boolean flag indicating whether the category is active and
+                 should be included in parsing runs.
+    """
     
     description: Optional[str] = Field(None, max_length=1000, description="Category description")
     priority: Optional[int] = Field(0, ge=0, le=100, description="Parsing priority (0-100)")
@@ -38,7 +86,19 @@ class CategoryCreate(CategoryBase):
 
 
 class Category(CategoryBase):
-    """Complete category model."""
+    """
+    A complete category model representing a category stored in the database.
+
+    This model extends `CategoryBase` with metadata fields that are tracked
+    during the scraping process.
+
+    Attributes:
+        description: An optional, brief description of the category.
+        priority: A numerical priority for parsing.
+        enabled: A flag indicating if the category is active for parsing.
+        event_count: The number of events currently associated with this category.
+        last_scraped: The timestamp of the last successful scrape for this category.
+    """
     
     description: Optional[str] = Field(None, max_length=1000)
     priority: int = Field(0, ge=0, le=100)
@@ -53,7 +113,17 @@ class Category(CategoryBase):
 
 
 class Selection(BaseModel):
-    """Model for category selections/subcategories."""
+    """
+    A model representing a subcategory or a curated "selection" within a main category.
+
+    For example, a "Theatre" category might have selections like "Ballet" or
+    "Musicals".
+
+    Attributes:
+        name: The name of the selection (e.g., 'Ballet').
+        url: The absolute URL to the selection's page.
+        category: The name of the parent category this selection belongs to.
+    """
     
     name: str = Field(..., min_length=1, max_length=200, description="Selection name")
     url: HttpUrl = Field(..., description="Selection URL")
@@ -61,7 +131,19 @@ class Selection(BaseModel):
     
     @field_validator('name')
     @classmethod
-    def validate_name(cls, v):
+    def validate_name(cls, v: str) -> str:
+        """
+        Validates the selection name.
+
+        Args:
+            v: The selection name to validate.
+
+        Returns:
+            The stripped selection name.
+
+        Raises:
+            ValueError: If the name is empty or contains only whitespace.
+        """
         if not v or not v.strip():
             raise ValueError("Selection name cannot be empty")
         return v.strip()

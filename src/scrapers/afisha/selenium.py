@@ -1,5 +1,9 @@
 """
-Selenium-based scraper implementation for Yandex Afisha.
+A concrete implementation of the `AfishaScraper` for the Yandex.Afisha website,
+using Selenium and `undetected-chromedriver` to control a web browser.
+
+This scraper is designed to handle the complexities of a modern, JavaScript-heavy
+website, including dynamic content loading, popups, and CAPTCHAs.
 """
 
 import asyncio
@@ -29,9 +33,24 @@ from ...config import config
 
 
 class SeleniumAfishaScraper(AfishaScraper, LoggerMixin):
-    """Selenium-based implementation of Afisha scraper."""
+    """
+    A scraper for Yandex Afisha that uses a Selenium-controlled browser.
+
+    This class implements the `AfishaScraper` interface to scrape event data.
+    It leverages `undetected-chromedriver` to appear more like a regular user,
+    reducing the likelihood of being blocked. It includes logic for scrolling,
+    handling popups, and waiting for manual CAPTCHA solutions.
+    """
 
     def __init__(self, config: dict = None):
+        """
+        Initializes the SeleniumAfishaScraper.
+
+        Args:
+            config: A dictionary for configuration. It can also load settings
+                    from a JSON file specified by the 'config_file' key or
+                    from 'configs/afisha/scraper.json' by default.
+        """
         super().__init__(config)
         # Load optional scraper config from JSON file and merge
         try:
@@ -55,6 +74,14 @@ class SeleniumAfishaScraper(AfishaScraper, LoggerMixin):
         self.max_events_for_details = self.config.get('max_events_for_details', 10)
 
     async def initialize(self) -> None:
+        """
+        Initializes and launches the `undetected-chromedriver` instance.
+
+        Sets various browser options to mimic a real user and avoid detection.
+
+        Raises:
+            ScrapingError: If the browser fails to start.
+        """
         self.logger.info("Starting Chrome with undetected-chromedriver...")
         options = uc.ChromeOptions()
         options.add_argument(f'user-agent={self.user_agent}')
@@ -81,6 +108,7 @@ class SeleniumAfishaScraper(AfishaScraper, LoggerMixin):
             raise ScrapingError(f"Failed to initialize browser: {e}")
 
     async def cleanup(self) -> None:
+        """Closes the browser instance and releases all associated resources."""
         if self.driver:
             loop = asyncio.get_event_loop()
             await loop.run_in_executor(None, self.driver.quit)
@@ -88,6 +116,7 @@ class SeleniumAfishaScraper(AfishaScraper, LoggerMixin):
         self.logger.info("Browser closed")
 
     def _driver_alive_sync(self) -> bool:
+        """Synchronously checks if the browser driver is still running."""
         try:
             if not self.driver:
                 return False
@@ -97,6 +126,11 @@ class SeleniumAfishaScraper(AfishaScraper, LoggerMixin):
             return False
 
     async def _ensure_driver_ready(self) -> None:
+        """
+        Ensures the browser driver is running and ready.
+
+        If the driver is not alive, it will be cleaned up and re-initialized.
+        """
         loop = asyncio.get_event_loop()
         alive = await loop.run_in_executor(None, self._driver_alive_sync)
         if not alive:
@@ -105,12 +139,15 @@ class SeleniumAfishaScraper(AfishaScraper, LoggerMixin):
             await self.initialize()
 
     def _human_like_delay(self, min_sec: float = 1, max_sec: float = 3) -> None:
+        """Pauses execution for a random duration to mimic human behavior."""
         time.sleep(random.uniform(min_sec, max_sec))
 
     async def _human_like_delay_async(self, min_sec: float = 1, max_sec: float = 3) -> None:
+        """Asynchronously pauses execution for a random duration."""
         await asyncio.sleep(random.uniform(min_sec, max_sec))
 
     async def _close_popups_async(self) -> None:
+        """Attempts to find and close common popups or overlays on the page."""
         try:
             await self._human_like_delay_async(1, 2)
             close_buttons = [
@@ -130,6 +167,12 @@ class SeleniumAfishaScraper(AfishaScraper, LoggerMixin):
             self.logger.debug(f"No popups to close: {e}")
 
     async def _scroll_page_async(self, scrolls: int = 5) -> None:
+        """
+        Scrolls the page down multiple times to trigger lazy-loaded content.
+
+        Args:
+            scrolls: The number of times to scroll the page.
+        """
         for i in range(scrolls):
             scroll_to = random.randint(300, 800)
             self.driver.execute_script(f'window.scrollTo(0, {scroll_to})')
@@ -139,6 +182,7 @@ class SeleniumAfishaScraper(AfishaScraper, LoggerMixin):
             self.logger.debug(f"Scroll {i + 1}/{scrolls}")
 
     def _check_for_captcha(self) -> bool:
+        """Checks the page source for indicators of a CAPTCHA challenge."""
         try:
             page_source = self.driver.page_source
             return 'Я не робот' in page_source or 'SmartCaptcha' in page_source
@@ -146,6 +190,21 @@ class SeleniumAfishaScraper(AfishaScraper, LoggerMixin):
             return False
 
     async def _wait_for_captcha_solution(self, max_wait_seconds: int = 120) -> bool:
+        """
+        Waits for a CAPTCHA to be solved manually.
+
+        This method will save a screenshot of the page and then poll repeatedly
+        to see if the CAPTCHA has been resolved.
+
+        Args:
+            max_wait_seconds: The maximum time to wait for the solution.
+
+        Returns:
+            True if the CAPTCHA was solved within the time limit.
+
+        Raises:
+            CaptchaError: If the timeout is reached.
+        """
         if not self._check_for_captcha():
             return True
         self.logger.warning("🔴 CAPTCHA detected! Waiting for manual solution...")
@@ -171,6 +230,19 @@ class SeleniumAfishaScraper(AfishaScraper, LoggerMixin):
 
     @retry_with_backoff(config=RetryConfig(max_attempts=3, base_delay=1.0))
     async def get_categories(self) -> List[Dict]:
+        """
+        Retrieves a list of available event categories from the Yandex Afisha homepage.
+
+        It navigates to the base URL, handles any initial popups or CAPTCHAs,
+        and then extracts category links from the page's navigation elements.
+        If extraction fails, it falls back to a predefined list of default categories.
+
+        Returns:
+            A list of dictionaries, each representing a category.
+
+        Raises:
+            ScrapingError: If categories cannot be extracted after all retries.
+        """
         self.logger.info("Extracting categories...")
         loop = asyncio.get_event_loop()
         await self._ensure_driver_ready()
@@ -261,6 +333,22 @@ class SeleniumAfishaScraper(AfishaScraper, LoggerMixin):
             raise ScrapingError(f"Failed to extract categories: {e}")
 
     async def scrape_category(self, category: Dict) -> AsyncIterator[EventCreate]:
+        """
+        Scrapes events from a specific category page and its sub-selections.
+
+        This asynchronous generator navigates to the category URL, scrolls the
+        page to load events, and yields `EventCreate` objects. It will also
+        find and scrape "selection" sub-pages within that category if enabled.
+
+        Args:
+            category: A dictionary representing the category to scrape.
+
+        Yields:
+            `EventCreate` objects for each event found.
+
+        Raises:
+            ScrapingError: If a fatal error occurs during category scraping.
+        """
         self.logger.info(f"Scraping category: {category['title']}")
         try:
             loop = asyncio.get_event_loop()
@@ -324,6 +412,15 @@ class SeleniumAfishaScraper(AfishaScraper, LoggerMixin):
             raise ScrapingError(f"Failed to scrape category: {e}")
 
     async def _get_selections(self, category: str) -> List[Dict]:
+        """
+        Finds and extracts sub-category "selections" from the current page.
+
+        Args:
+            category: The name of the parent category.
+
+        Returns:
+            A list of dictionaries, each representing a found selection.
+        """
         try:
             self.logger.debug(f"Finding selections for category: {category}")
             selections: List[Dict] = []
@@ -357,6 +454,16 @@ class SeleniumAfishaScraper(AfishaScraper, LoggerMixin):
             return []
 
     async def get_events(self, category_url: str, max_events: int = 10) -> List[EventCreate]:
+        """
+        A convenience method to scrape a limited number of events from a single URL.
+
+        Args:
+            category_url: The URL of the category page to scrape.
+            max_events: The maximum number of events to return.
+
+        Returns:
+            A list of `EventCreate` objects.
+        """
         try:
             parsed = urlparse(str(category_url))
             category_name = ''
@@ -383,6 +490,19 @@ class SeleniumAfishaScraper(AfishaScraper, LoggerMixin):
         return events
 
     async def _parse_events_from_page(self, category: str) -> AsyncIterator[EventCreate]:
+        """
+        Parses all event elements visible on the current page.
+
+        This is the core logic for extracting event data from a list page.
+        It finds event containers, extracts data from each, and yields
+        `EventCreate` objects.
+
+        Args:
+            category: The category name to assign to the found events.
+
+        Yields:
+            An `EventCreate` object for each successfully parsed event.
+        """
         try:
             await asyncio.sleep(random.uniform(3, 5))
             await self._click_show_more_buttons()
@@ -420,6 +540,7 @@ class SeleniumAfishaScraper(AfishaScraper, LoggerMixin):
             self.logger.error(f"Error parsing events from page: {e}")
 
     async def _click_show_more_buttons(self) -> None:
+        """Finds and clicks 'Show more' buttons to load more events on the page."""
         max_clicks = 15
         clicks_made = 0
         for _ in range(max_clicks):
@@ -443,6 +564,12 @@ class SeleniumAfishaScraper(AfishaScraper, LoggerMixin):
             self.logger.info(f"✓ Clicked 'Show more' {clicks_made} times")
 
     def _find_event_elements(self) -> List:
+        """
+        Tries multiple XPath selectors to find the list of event elements on the page.
+
+        Returns:
+            A list of Selenium WebElement objects, each representing an event card.
+        """
         xpath_selectors = [
             '//div[@class="DggLY9"]',
             '//a[@data-test-id="eventCard.link"]',
@@ -460,6 +587,16 @@ class SeleniumAfishaScraper(AfishaScraper, LoggerMixin):
         return []
 
     def _extract_event_data(self, element, category: str) -> Optional[Dict]:
+        """
+        Extracts structured data from a single event WebElement.
+
+        Args:
+            element: The Selenium WebElement for the event card.
+            category: The category name to associate with this event.
+
+        Returns:
+            A dictionary of extracted event data, or None if extraction fails.
+        """
         try:
             tag_name = element.tag_name.lower()
             title = None
@@ -569,6 +706,15 @@ class SeleniumAfishaScraper(AfishaScraper, LoggerMixin):
             return None
 
     async def scrape_event_details(self, event_url: str) -> Optional[Dict]:
+        """
+        Scrapes additional, detailed information from a specific event page.
+
+        Args:
+            event_url: The URL of the event's detail page.
+
+        Returns:
+            A dictionary containing the detailed information, or None if scraping fails.
+        """
         try:
             self.logger.debug(f"Scraping event details: {event_url}")
             loop = asyncio.get_event_loop()

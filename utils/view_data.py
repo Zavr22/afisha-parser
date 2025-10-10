@@ -1,9 +1,23 @@
 #!/usr/bin/env python3
 """
-Data viewer utility for the Afisha parser.
+An interactive command-line utility for viewing and querying data from the
+Afisha parser's MongoDB database.
 
-This utility provides a convenient way to view parsed data from MongoDB
-using the new modular architecture.
+This tool allows developers and administrators to quickly inspect the parsed data,
+view statistics, search for specific events, and get an overview of the data's
+health and completeness.
+
+It can be run in two ways:
+1.  With command-line arguments for one-off queries (e.g., `python utils/view_data.py overview`).
+2.  Without arguments to enter an interactive mode with a command prompt.
+
+Available commands include:
+- `overview`: Shows a high-level summary of the database.
+- `events [limit] [category]`: Displays the latest events, with optional filtering.
+- `search <query>`: Performs a text search across event titles, descriptions, and venues.
+- `categories`: Shows a detailed breakdown of data completeness for each category.
+- `help`: Displays a list of all commands and examples.
+- `exit`: Quits the interactive viewer.
 """
 
 import asyncio
@@ -27,14 +41,25 @@ except ImportError as e:
 
 
 class DataViewer:
-    """Enhanced data viewer for the Afisha parser."""
+    """
+    Encapsulates the logic for connecting to the database and displaying data.
+
+    This class provides methods for each of the viewer's commands, handling
+    database queries and formatting the output for the console.
+    """
     
     def __init__(self):
+        """Initializes the DataViewer."""
         self.logger = get_logger(self.__class__.__name__)
         self.db_connection: Optional[AsyncDatabaseConnection] = None
     
     async def initialize(self) -> None:
-        """Initialize database connection."""
+        """
+        Initializes the database connection.
+
+        Raises:
+            Exception: If the connection to the database fails.
+        """
         try:
             self.db_connection = AsyncDatabaseConnection()
             await self.db_connection.connect()
@@ -44,17 +69,24 @@ class DataViewer:
             raise
     
     async def cleanup(self) -> None:
-        """Clean up resources."""
+        """Closes the database connection and cleans up resources."""
         if self.db_connection:
             await self.db_connection.disconnect()
         await close_connection_pool()
     
     def print_separator(self, char: str = "=", length: int = 60) -> None:
-        """Print a separator line."""
+        """Prints a separator line to the console for UI formatting."""
         print(char * length)
     
     async def get_database_stats(self) -> Dict[str, Any]:
-        """Get comprehensive database statistics."""
+        """
+        Fetches a comprehensive set of statistics from the database.
+
+        This includes total event counts, category breakdowns, and recent activity.
+
+        Returns:
+            A dictionary containing various database statistics.
+        """
         db = self.db_connection.database
         
         # Basic counts
@@ -105,7 +137,7 @@ class DataViewer:
         }
     
     async def display_overview(self) -> None:
-        """Display database overview."""
+        """Fetches and displays a formatted overview of the database statistics."""
         self.print_separator()
         print("🎭 Yandex Afisha - Data Viewer v2.0")
         self.print_separator()
@@ -149,7 +181,13 @@ class DataViewer:
             print(f"❌ Error: {e}")
     
     async def display_sample_events(self, limit: int = 5, category: Optional[str] = None) -> None:
-        """Display sample events."""
+        """
+        Displays a sample of the most recent events from the database.
+
+        Args:
+            limit: The maximum number of events to display.
+            category: An optional category name to filter the events.
+        """
         print(f"\n🎫 Sample Events (Latest {limit}):")
         self.print_separator("-", 60)
         
@@ -200,7 +238,15 @@ class DataViewer:
             print(f"❌ Error: {e}")
     
     async def search_events(self, query: str, limit: int = 10) -> None:
-        """Search events by title or description."""
+        """
+        Performs a case-insensitive text search for events.
+
+        The search is conducted on the `title`, `description`, and `venue` fields.
+
+        Args:
+            query: The text string to search for.
+            limit: The maximum number of results to return.
+        """
         print(f"\n🔍 Search Results for: '{query}'")
         self.print_separator("-", 60)
         
@@ -235,7 +281,12 @@ class DataViewer:
             print(f"❌ Error: {e}")
     
     async def display_categories(self) -> None:
-        """Display detailed category information."""
+        """
+        Displays detailed statistics for each category.
+
+        This includes the total event count, the timestamp of the latest event,
+        and data completeness percentages for key fields like price and venue.
+        """
         print(f"\n📂 Detailed Category Information:")
         self.print_separator("-", 60)
         
@@ -284,7 +335,7 @@ class DataViewer:
             print(f"❌ Error: {e}")
     
     def display_help(self) -> None:
-        """Display help information."""
+        """Prints a help message with all available commands and usage examples."""
         print(f"\n📚 Available Commands:")
         self.print_separator("-", 40)
         print("   overview                 - Show database overview")
@@ -304,7 +355,12 @@ class DataViewer:
         print("   > db.events.find().pretty()")
     
     async def interactive_mode(self) -> None:
-        """Run interactive mode."""
+        """
+        Runs the interactive command-line interface.
+
+        This method starts a loop that reads user input, parses commands,
+        and calls the appropriate display function.
+        """
         print(f"\n🎯 Interactive Mode - Type 'help' for commands")
         
         while True:
@@ -354,7 +410,12 @@ class DataViewer:
 
 
 async def main():
-    """Main entry point."""
+    """
+    The main entry point for the script.
+
+    It sets up logging, initializes the DataViewer, and either runs a single
+    command based on system arguments or starts the interactive mode.
+    """
     # Setup logging (minimal for viewer)
     setup_logging(level="WARNING", json_logs=False)
     
@@ -363,7 +424,7 @@ async def main():
     try:
         await viewer.initialize()
         
-        # Check if arguments provided
+        # Check if arguments provided for one-off command execution
         if len(sys.argv) > 1:
             command = sys.argv[1].lower()
             
@@ -385,7 +446,7 @@ async def main():
                 print(f"❌ Unknown command: {command}")
                 print("Available: overview, events, categories, search")
         else:
-            # Interactive mode
+            # If no arguments, enter interactive mode
             await viewer.display_overview()
             await viewer.interactive_mode()
     

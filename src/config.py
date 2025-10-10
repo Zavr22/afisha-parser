@@ -7,7 +7,20 @@ from pathlib import Path
 
 
 class DatabaseConfig(BaseSettings):
-    """Database configuration settings."""
+    """
+    Database configuration settings.
+
+    Attributes:
+        host: The database host.
+        port: The database port.
+        username: The username for database authentication.
+        password: The password for database authentication.
+        database: The name of the database to use.
+        max_pool_size: The maximum number of connections in the connection pool.
+        min_pool_size: The minimum number of connections in the connection pool.
+        connect_timeout_ms: The connection timeout in milliseconds.
+        server_selection_timeout_ms: The server selection timeout in milliseconds.
+    """
     
     host: str = Field(default="localhost", env="MONGO_HOST")
     port: int = Field(default=27017, env="MONGO_PORT", ge=1, le=65535)
@@ -23,12 +36,22 @@ class DatabaseConfig(BaseSettings):
     
     @property
     def uri(self) -> str:
-        """Construct MongoDB URI."""
+        """
+        Constructs the synchronous MongoDB connection URI.
+
+        Returns:
+            The MongoDB connection URI string.
+        """
         return f"mongodb://{self.username}:{self.password}@{self.host}:{self.port}/"
     
     @property
     def async_uri(self) -> str:
-        """Construct async MongoDB URI."""
+        """
+        Constructs the asynchronous MongoDB connection URI with pool size settings.
+
+        Returns:
+            The asynchronous MongoDB connection URI string.
+        """
         return f"mongodb://{self.username}:{self.password}@{self.host}:{self.port}/?maxPoolSize={self.max_pool_size}&minPoolSize={self.min_pool_size}"
     
     class Config:
@@ -36,7 +59,20 @@ class DatabaseConfig(BaseSettings):
 
 
 class BrowserConfig(BaseSettings):
-    """Browser configuration settings."""
+    """
+    Browser configuration settings for Selenium.
+
+    Attributes:
+        headless: Whether to run the browser in headless mode.
+        user_agent: The user agent string to use for the browser.
+        window_width: The width of the browser window.
+        window_height: The height of the browser window.
+        page_load_timeout: The maximum time to wait for a page to load, in seconds.
+        implicit_wait: The implicit wait time for Selenium, in seconds.
+        disable_images: Whether to disable image loading in the browser.
+        disable_javascript: Whether to disable JavaScript execution.
+        enable_gpu: Whether to enable GPU acceleration.
+    """
     
     headless: bool = Field(default=True, env="HEADLESS")
     user_agent: str = Field(
@@ -55,7 +91,12 @@ class BrowserConfig(BaseSettings):
     
     @property
     def window_size(self) -> str:
-        """Get window size as string."""
+        """
+        Returns the window size as a string in 'width,height' format.
+
+        Returns:
+            A string representing the window dimensions.
+        """
         return f"{self.window_width},{self.window_height}"
     
     class Config:
@@ -63,7 +104,29 @@ class BrowserConfig(BaseSettings):
 
 
 class ScrapingConfig(BaseSettings):
-    """Scraping behavior configuration."""
+    """
+    Configuration settings for the web scraping process.
+
+    Attributes:
+        base_url: The base URL for the Afisha website.
+        min_delay_between_requests: The minimum delay in seconds between consecutive requests.
+        max_delay_between_requests: The maximum delay in seconds between consecutive requests.
+        min_delay_between_categories: The minimum delay in seconds between scraping different categories.
+        max_delay_between_categories: The maximum delay in seconds between scraping different categories.
+        max_categories: The maximum number of categories to scrape.
+        max_selections_per_category: The maximum number of selections to scrape from each category.
+        max_events_for_details: The maximum number of events to fetch detailed information for.
+        max_events_per_page: The maximum number of events expected on a single page.
+        parse_selections: A feature flag to enable or disable parsing of selections.
+        parse_event_details: A feature flag to enable or disable parsing of event details.
+        enable_screenshots: A feature flag to enable or disable taking screenshots on error.
+        captcha_wait_timeout: The timeout in seconds to wait for manual CAPTCHA solving.
+        captcha_check_interval: The interval in seconds to check if a CAPTCHA has been solved.
+        max_captcha_attempts: The maximum number of attempts to solve a CAPTCHA.
+        max_retries: The maximum number of retries for a failed request.
+        retry_delay: The base delay in seconds for retries.
+        exponential_backoff: Whether to use exponential backoff for retry delays.
+    """
     
     base_url: HttpUrl = Field(default="https://afisha.yandex.ru/moscow", env="BASE_URL")
     
@@ -96,7 +159,15 @@ class ScrapingConfig(BaseSettings):
     
     @model_validator(mode='after')
     def _validate_delay_ranges(self):
-        """Ensure max delays are greater than min delays."""
+        """
+        Validates that maximum delay values are greater than minimums.
+
+        Raises:
+            ValueError: If a max delay is not greater than its corresponding min delay.
+
+        Returns:
+            The validated model instance.
+        """
         if self.max_delay_between_requests <= self.min_delay_between_requests:
             raise ValueError('max_delay_between_requests must be greater than min_delay_between_requests')
         if self.max_delay_between_categories <= self.min_delay_between_categories:
@@ -108,7 +179,21 @@ class ScrapingConfig(BaseSettings):
 
 
 class LoggingConfig(BaseSettings):
-    """Logging configuration."""
+    """
+    Configuration for application logging.
+
+    Attributes:
+        level: The logging level (e.g., 'INFO', 'DEBUG').
+        format: The format string for log messages.
+        file_enabled: Whether to enable logging to a file.
+        console_enabled: Whether to enable logging to the console.
+        log_dir: The directory to store log files in.
+        log_filename: The name of the log file.
+        max_file_size: The maximum size of a log file in bytes before rotation.
+        backup_count: The number of backup log files to keep.
+        json_logs: Whether to format logs as JSON.
+        include_stack_trace: Whether to include stack traces in JSON logs for errors.
+    """
     
     level: str = Field(default="INFO", env="LOG_LEVEL")
     format: str = Field(
@@ -130,8 +215,19 @@ class LoggingConfig(BaseSettings):
     
     @field_validator('level')
     @classmethod
-    def validate_log_level(cls, v):
-        """Validate log level."""
+    def validate_log_level(cls, v: str) -> str:
+        """
+        Validates the provided log level string.
+
+        Args:
+            v: The log level string to validate.
+
+        Raises:
+            ValueError: If the log level is not a valid choice.
+
+        Returns:
+            The validated log level in uppercase.
+        """
         valid_levels = {'DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL'}
         if v.upper() not in valid_levels:
             raise ValueError(f'Invalid log level. Must be one of: {valid_levels}')
@@ -139,7 +235,12 @@ class LoggingConfig(BaseSettings):
     
     @property
     def log_file_path(self) -> Path:
-        """Get full log file path."""
+        """
+        Constructs the full path to the log file.
+
+        Returns:
+            A Path object representing the full log file path.
+        """
         return self.log_dir / self.log_filename
     
     class Config:
@@ -147,7 +248,23 @@ class LoggingConfig(BaseSettings):
 
 
 class Config(BaseSettings):
-    """Main configuration class combining all settings."""
+    """
+    Main configuration class that aggregates all other configuration models.
+
+    This class acts as the single source of truth for all application settings,
+    loading values from environment variables and .env files.
+
+    Attributes:
+        environment: The application environment (e.g., 'development', 'production').
+        debug: A flag to enable or disable debug mode.
+        database: The database configuration.
+        browser: The browser configuration.
+        scraping: The web scraping configuration.
+        logging: The logging configuration.
+        telegram: The Telegram-specific configuration.
+        app_name: The name of the application.
+        version: The version of the application.
+    """
     
     # Environment
     environment: str = Field(default="development", env="ENVIRONMENT")
@@ -161,6 +278,16 @@ class Config(BaseSettings):
     
     # Telegram settings
     class TelegramConfig(BaseSettings):
+        """
+        Configuration specific to the Telegram scraper.
+
+        Attributes:
+            channels_file: Path to the JSON file containing a list of channels to scrape.
+            use_api: A flag to enable or disable using the Telegram API (future use).
+            api_id: The Telegram API ID.
+            api_hash: The Telegram API hash.
+            bot_token: The token for a Telegram bot.
+        """
         channels_file: Path = Field(default=Path("configs/telegram/channels.json"), env="TELEGRAM_CHANNELS_FILE")
         use_api: bool = Field(default=False, env="TELEGRAM_USE_API")
         api_id: Optional[int] = Field(default=None, env="TELEGRAM_API_ID")
@@ -178,8 +305,19 @@ class Config(BaseSettings):
     
     @field_validator('environment')
     @classmethod
-    def validate_environment(cls, v):
-        """Validate environment."""
+    def validate_environment(cls, v: str) -> str:
+        """
+        Validates the application environment string.
+
+        Args:
+            v: The environment string to validate.
+
+        Raises:
+            ValueError: If the environment is not a valid choice.
+
+        Returns:
+            The validated environment string in lowercase.
+        """
         valid_envs = {'development', 'testing', 'staging', 'production'}
         if v.lower() not in valid_envs:
             raise ValueError(f'Invalid environment. Must be one of: {valid_envs}')
@@ -187,16 +325,35 @@ class Config(BaseSettings):
     
     @property
     def is_production(self) -> bool:
-        """Check if running in production."""
+        """
+        Checks if the current environment is 'production'.
+
+        Returns:
+            True if the environment is 'production', False otherwise.
+        """
         return self.environment == "production"
     
     @property
     def is_development(self) -> bool:
-        """Check if running in development."""
+        """
+        Checks if the current environment is 'development'.
+
+        Returns:
+            True if the environment is 'development', False otherwise.
+        """
         return self.environment == "development"
     
     def model_dump_safe(self) -> Dict[str, Any]:
-        """Dump configuration without sensitive data."""
+        """
+        Dumps the configuration to a dictionary, removing sensitive data.
+
+        This method is useful for logging or displaying configuration without
+        exposing credentials.
+
+        Returns:
+            A dictionary representation of the configuration with sensitive
+            fields removed.
+        """
         data = self.dict()
         # Remove sensitive fields
         if 'database' in data:

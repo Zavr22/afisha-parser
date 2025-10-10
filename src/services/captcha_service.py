@@ -1,4 +1,10 @@
-"""CAPTCHA handling service."""
+"""
+A service for detecting and handling CAPTCHA challenges during scraping.
+
+This module provides a `CaptchaService` class that can be used to identify
+CAPTCHA elements on a page and delegate their resolution to registered handlers.
+It includes a default handler that waits for manual user intervention.
+"""
 
 import asyncio
 from typing import Dict, Any, Callable, Optional
@@ -9,39 +15,52 @@ from ..exceptions.scraping import CaptchaError
 
 
 class CaptchaService(LoggerMixin):
-    """Service for handling CAPTCHA detection and resolution."""
+    """
+    A service for managing CAPTCHA detection and resolution strategies.
+
+    This service can be configured with different handlers for various types of
+    CAPTCHAs (e.g., Yandex SmartCaptcha, reCAPTCHA). If no specific handler is
+    registered for a detected CAPTCHA type, it falls back to a default mechanism
+    that pauses the scraper and waits for manual intervention.
+    """
     
     def __init__(self, timeout: int = 120):
         """
-        Initialize CAPTCHA service.
+        Initializes the CAPTCHA service.
         
         Args:
-            timeout: Maximum time to wait for CAPTCHA resolution
+            timeout: The maximum time in seconds to wait for a CAPTCHA to be
+                     resolved manually by the default handler.
         """
         self.timeout = timeout
         self.captcha_handlers: Dict[str, Callable] = {}
     
     def register_handler(self, captcha_type: str, handler: Callable) -> None:
         """
-        Register a CAPTCHA handler for a specific type.
+        Registers a custom handler function for a specific CAPTCHA type.
+
+        This allows for extending the service with automated solving logic, for
+        example, by integrating with a third-party CAPTCHA solving service.
         
         Args:
-            captcha_type: Type of CAPTCHA (e.g., 'yandex', 'recaptcha')
-            handler: Handler function
+            captcha_type: A string identifier for the CAPTCHA type (e.g., 'yandex').
+            handler: An awaitable function that takes a context dictionary and
+                     returns True on successful resolution, False otherwise.
         """
         self.captcha_handlers[captcha_type] = handler
         self.logger.info(f"Registered CAPTCHA handler: {captcha_type}")
     
     async def detect_captcha(self, page_source: str, current_url: str = None) -> Optional[str]:
         """
-        Detect if CAPTCHA is present on the page.
+        Detects if a CAPTCHA is present on the page by searching for keywords.
         
         Args:
-            page_source: HTML source of the page
-            current_url: Current page URL
+            page_source: The HTML source code of the web page.
+            current_url: The URL of the current page (for context, not used yet).
             
         Returns:
-            CAPTCHA type if detected, None otherwise
+            A string representing the detected CAPTCHA type (e.g., 'yandex') if found,
+            otherwise None.
         """
         # Yandex SmartCaptcha detection
         if any(keyword in page_source for keyword in [
@@ -61,14 +80,18 @@ class CaptchaService(LoggerMixin):
         context: Dict[str, Any]
     ) -> bool:
         """
-        Handle CAPTCHA resolution.
+        Delegates CAPTCHA resolution to the appropriate registered handler.
+
+        If a specific handler for the `captcha_type` exists, it is called.
+        Otherwise, it falls back to the default manual resolution handler.
         
         Args:
-            captcha_type: Type of CAPTCHA detected
-            context: Context information (page, driver, etc.)
+            captcha_type: The type of CAPTCHA that was detected.
+            context: A dictionary containing context for the handler, which might
+                     include the web driver instance, page URL, etc.
             
         Returns:
-            True if CAPTCHA was resolved successfully
+            True if the CAPTCHA was resolved successfully, False otherwise.
         """
         if captcha_type not in self.captcha_handlers:
             self.logger.warning(f"No handler registered for CAPTCHA type: {captcha_type}")
@@ -91,13 +114,21 @@ class CaptchaService(LoggerMixin):
     
     async def _default_captcha_handler(self, context: Dict[str, Any]) -> bool:
         """
-        Default CAPTCHA handler - wait for manual resolution.
+        The default CAPTCHA handler that waits for manual user intervention.
+
+        This method logs a message prompting the user to solve the CAPTCHA in
+        the browser, saves a screenshot for reference, and polls until the
+        CAPTCHA is no longer detected or the timeout is reached.
         
         Args:
-            context: Context information
+            context: The context dictionary, expected to contain a 'driver' key
+                     with the Selenium WebDriver instance.
             
         Returns:
-            True if CAPTCHA was resolved
+            True if the CAPTCHA was resolved within the timeout period.
+
+        Raises:
+            CaptchaError: If the timeout is reached before the CAPTCHA is solved.
         """
         self.logger.warning("=" * 60)
         self.logger.warning("🔴 CAPTCHA DETECTED!")
@@ -161,14 +192,15 @@ class CaptchaService(LoggerMixin):
         max_wait: int = None
     ) -> bool:
         """
-        Wait for manual CAPTCHA resolution.
+        A convenience method to directly invoke the manual resolution process.
         
         Args:
-            driver: WebDriver instance
-            max_wait: Maximum wait time (uses self.timeout if None)
+            driver: The Selenium WebDriver instance.
+            max_wait: An optional override for the maximum wait time in seconds.
+                      If not provided, the service's default timeout is used.
             
         Returns:
-            True if resolved successfully
+            True if the CAPTCHA was resolved successfully.
         """
         timeout = max_wait or self.timeout
         context = {'driver': driver}
@@ -176,7 +208,13 @@ class CaptchaService(LoggerMixin):
         return await self._default_captcha_handler(context)
     
     def get_stats(self) -> Dict[str, Any]:
-        """Get CAPTCHA service statistics."""
+        """
+        Retrieves statistics about the CAPTCHA service's current state.
+
+        Returns:
+            A dictionary containing the list of registered handlers and the
+            configured timeout.
+        """
         return {
             "registered_handlers": list(self.captcha_handlers.keys()),
             "timeout": self.timeout,

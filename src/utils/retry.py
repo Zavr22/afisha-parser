@@ -1,4 +1,19 @@
-"""Retry utilities with exponential backoff."""
+"""
+Provides robust retry utilities with exponential backoff and jitter.
+
+This module offers flexible mechanisms to automatically retry failing operations,
+which is crucial for building resilient applications that interact with unreliable
+network services. It provides a decorator for easily wrapping functions and a
+manager class for more programmatic control.
+
+Key Features:
+- Configurable number of attempts, delays, and backoff strategy.
+- Support for both synchronous and asynchronous functions.
+- Jitter to prevent the "thundering herd" problem.
+- Selective retries based on specific exception types.
+- A `RetryManager` class for executing operations with retry logic and tracking
+  success/failure statistics.
+"""
 
 import asyncio
 import random
@@ -26,7 +41,17 @@ logger = structlog.get_logger(__name__)
 
 @dataclass
 class RetryConfig:
-    """Configuration for retry behavior."""
+    """
+    A dataclass for storing retry behavior configuration.
+
+    Attributes:
+        max_attempts: The maximum number of times to attempt an operation.
+        base_delay: The initial delay in seconds for the first retry.
+        max_delay: The maximum possible delay in seconds between retries.
+        exponential_base: The base used for calculating exponential backoff.
+        jitter: If True, a random jitter is applied to the delay to spread out retries.
+        retryable_exceptions: A tuple of exception classes that should trigger a retry.
+    """
     
     max_attempts: int = 3
     base_delay: float = 1.0
@@ -44,7 +69,7 @@ class RetryConfig:
     )
     
     def __post_init__(self):
-        """Validate configuration."""
+        """Validates the configuration after initialization."""
         if self.max_attempts < 1:
             raise ValueError("max_attempts must be at least 1")
         if self.base_delay < 0:
@@ -58,14 +83,20 @@ def retry_with_backoff(
     logger_name: Optional[str] = None
 ) -> Callable:
     """
-    Decorator for adding retry logic with exponential backoff.
-    
+    A decorator that adds retry logic with exponential backoff to a function.
+
+    This decorator can wrap both synchronous and asynchronous functions, automatically
+    applying the appropriate retry mechanism. For synchronous functions, it uses the
+    `tenacity` library. For asynchronous functions, it uses a custom implementation
+    to ensure non-blocking waits.
+
     Args:
-        config: Retry configuration
-        logger_name: Logger name for retry events
+        config: An optional `RetryConfig` object to customize retry behavior.
+                If None, a default configuration is used.
+        logger_name: An optional name for the logger to use for retry events.
         
     Returns:
-        Decorated function with retry logic
+        A decorated function that will automatically retry on specified exceptions.
     """
     if config is None:
         config = RetryConfig()
@@ -75,7 +106,7 @@ def retry_with_backoff(
     def decorator(func: Callable) -> Callable:
         @wraps(func)
         def sync_wrapper(*args, **kwargs):
-            """Wrapper for synchronous functions."""
+            """Wrapper for synchronous functions using tenacity."""
             retryer = Retrying(
                 stop=stop_after_attempt(config.max_attempts),
                 wait=wait_exponential(
@@ -92,7 +123,7 @@ def retry_with_backoff(
         
         @wraps(func)
         async def async_wrapper(*args, **kwargs):
-            """Wrapper for asynchronous functions."""
+            """Wrapper for asynchronous functions with a custom retry loop."""
             for attempt in range(config.max_attempts):
                 try:
                     return await func(*args, **kwargs)
@@ -124,7 +155,7 @@ def retry_with_backoff(
                     
                     await asyncio.sleep(delay)
         
-        # Return appropriate wrapper based on function type
+        # Return the appropriate wrapper based on the function type
         if asyncio.iscoroutinefunction(func):
             return async_wrapper
         else:
@@ -139,15 +170,18 @@ def simple_retry(
     exceptions: Tuple[Type[Exception], ...] = (Exception,)
 ) -> Callable:
     """
-    Simple retry decorator without exponential backoff.
-    
+    A simple retry decorator that uses a fixed delay between attempts.
+
+    This decorator is suitable for synchronous functions where exponential
+    backoff is not required.
+
     Args:
-        max_attempts: Maximum number of attempts
-        delay: Fixed delay between attempts
-        exceptions: Exception types to retry on
+        max_attempts: The maximum number of times to attempt the function.
+        delay: The fixed delay in seconds to wait between attempts.
+        exceptions: A tuple of exception types that should trigger a retry.
         
     Returns:
-        Decorated function
+        A decorated function with simple retry logic.
     """
     def decorator(func: Callable) -> Callable:
         @wraps(func)
@@ -176,7 +210,7 @@ def simple_retry(
                     )
                     time.sleep(delay)
             
-            # This should never be reached, but just in case
+            # This should not be reached, but is included for safety
             if last_exception:
                 raise last_exception
                 
@@ -185,9 +219,26 @@ def simple_retry(
 
 
 class RetryManager:
-    """Manager for retry operations with statistics tracking."""
+    """
+    A manager for executing operations with retry logic and tracking statistics.
+
+    This class provides a programmatic way to handle retries, which is useful
+    when a decorator is not flexible enough. It also maintains statistics about
+    the outcomes of the operations it manages.
+
+    Attributes:
+        config: The `RetryConfig` object that governs the retry behavior.
+        stats: A dictionary containing statistics about the retry operations.
+    """
     
     def __init__(self, config: Optional[RetryConfig] = None):
+        """
+        Initializes the RetryManager.
+
+        Args:
+            config: An optional `RetryConfig` object. If None, a default
+                    configuration is used.
+        """
         self.config = config or RetryConfig()
         self.stats = {
             'total_attempts': 0,
@@ -198,12 +249,17 @@ class RetryManager:
         self.logger = structlog.get_logger(self.__class__.__name__)
     
     def reset_stats(self) -> None:
-        """Reset retry statistics."""
+        """Resets all retry statistics to their initial zero values."""
         self.stats = {key: 0 if not isinstance(value, float) else 0.0 
                      for key, value in self.stats.items()}
     
     def get_success_rate(self) -> float:
-        """Get success rate as percentage."""
+        """
+        Calculates the success rate of operations managed by this instance.
+
+        Returns:
+            The success rate as a percentage (0.0 to 100.0).
+        """
         total_ops = self.stats['successful_operations'] + self.stats['failed_operations']
         if total_ops == 0:
             return 100.0
@@ -216,15 +272,22 @@ class RetryManager:
         **kwargs
     ) -> Any:
         """
-        Execute operation with retry logic and statistics tracking.
+        Executes an asynchronous operation with the configured retry logic.
+
+        This method will attempt the operation up to `max_attempts` times,
+        with exponential backoff between attempts if it fails with a
+        retryable exception. It also updates the internal statistics.
         
         Args:
-            operation: Async operation to execute
-            *args: Operation arguments
-            **kwargs: Operation keyword arguments
+            operation: The asynchronous function or coroutine to execute.
+            *args: Positional arguments to pass to the operation.
+            **kwargs: Keyword arguments to pass to the operation.
             
         Returns:
-            Operation result
+            The result of the operation if it succeeds.
+
+        Raises:
+            The last exception encountered if all retry attempts fail.
         """
         start_time = time.time()
         

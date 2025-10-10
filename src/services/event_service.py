@@ -1,4 +1,11 @@
-"""Main event scraping service that orchestrates the entire process."""
+"""
+The main orchestrator service for the event scraping process.
+
+This service coordinates the interactions between the various components of the
+application, including the scrapers, data processing, storage, and other
+utility services. It is responsible for managing the entire lifecycle of a
+scraping job, from session creation to final data storage.
+"""
 
 import asyncio
 import uuid
@@ -24,14 +31,14 @@ from .captcha_service import CaptchaService
 
 class EventScrapingService(LoggerMixin):
     """
-    Main service that orchestrates the event scraping process.
-    
-    Features:
-    - Session management and tracking
-    - Rate limiting and retry logic
-    - Data processing pipeline
-    - Error handling and recovery
-    - Progress monitoring
+    Orchestrates the entire event scraping process.
+
+    This class acts as the central coordinator, bringing together all the necessary
+    services to perform a complete scraping run. Its responsibilities include:
+    - Managing and tracking scraping sessions.
+    - Applying rate limiting and retry logic to external requests.
+    - Orchestrating the data pipeline: scrape -> process -> store.
+    - Handling errors and providing a health check mechanism.
     """
     
     def __init__(
@@ -42,13 +49,16 @@ class EventScrapingService(LoggerMixin):
         rate_limiter: Optional[RateLimiter] = None
     ):
         """
-        Initialize the scraping service.
+        Initializes the event scraping service with its dependencies.
+
+        This uses dependency injection, allowing components to be easily swapped
+        or mocked for testing.
         
         Args:
-            storage_service: Service for data persistence
-            data_processing_service: Service for data processing
-            captcha_service: Service for CAPTCHA handling
-            rate_limiter: Rate limiter for requests
+            storage_service: The service responsible for data persistence.
+            data_processing_service: The service for cleaning and validating data.
+            captcha_service: The service for handling CAPTCHA challenges.
+            rate_limiter: The service for controlling request rates.
         """
         self.storage_service = storage_service or StorageService()
         self.data_processing_service = data_processing_service or DataProcessingService()
@@ -68,13 +78,18 @@ class EventScrapingService(LoggerMixin):
     @asynccontextmanager
     async def scraping_session(self, **session_kwargs) -> AsyncIterator[ScrapingSession]:
         """
-        Context manager for scraping sessions.
+        Provides a context manager for managing a scraping session.
+
+        This method handles the creation, tracking, and finalization of a
+        `ScrapingSession`. It ensures that the session status is correctly
+        updated to 'completed' on success or 'failed' on an exception.
         
         Args:
-            **session_kwargs: Additional session parameters
+            **session_kwargs: Keyword arguments to be passed to the
+                              `ScrapingSessionCreate` model.
             
         Yields:
-            ScrapingSession: Active scraping session
+            The active `ScrapingSession` object.
         """
         session_id = str(uuid.uuid4())
         
@@ -106,12 +121,12 @@ class EventScrapingService(LoggerMixin):
             
             yield session
             
-            # Mark as completed
+            # Mark as completed on successful exit
             session.status = SessionStatus.COMPLETED
             session.end_time = datetime.utcnow()
             
         except Exception as e:
-            # Mark as failed
+            # Mark as failed on exception
             session.status = SessionStatus.FAILED
             session.end_time = datetime.utcnow()
             
@@ -129,7 +144,7 @@ class EventScrapingService(LoggerMixin):
             raise
             
         finally:
-            # Update session in storage
+            # Update session in storage with final status and stats
             await self.storage_service.update_session(session)
             
             self.logger.info(
@@ -148,14 +163,27 @@ class EventScrapingService(LoggerMixin):
         max_events_per_category: Optional[int] = None
     ) -> List[Event]:
         """
-        Scrape all events from specified categories.
+        The main public method to start a full scraping run.
+
+        This method orchestrates the entire process:
+        1. Starts a new scraping session.
+        2. Initializes the appropriate scraper.
+        3. Fetches and filters categories.
+        4. Iterates through categories, scraping events from each.
+        5. Processes and validates the collected raw data.
+        6. Saves the final, clean events to storage.
         
         Args:
-            categories: List of categories to scrape (None for all)
-            max_events_per_category: Maximum events per category
+            categories: An optional list of category names to scrape. If None,
+                        all available categories are scraped.
+            max_events_per_category: An optional limit on the number of events
+                                     to scrape from each category.
             
         Returns:
-            List of scraped events
+            A list of the processed and validated `Event` objects.
+
+        Raises:
+            ServiceException: If a critical error occurs during the process.
         """
         async with self.scraping_session(categories=categories) as session:
             try:
@@ -203,7 +231,7 @@ class EventScrapingService(LoggerMixin):
                                 progress=f"{idx}/{len(target_categories)}"
                             )
                             
-                            # Apply rate limiting
+                            # Apply rate limiting between categories
                             if idx > 1:  # Skip rate limiting for first category
                                 delay = await self.rate_limiter.acquire(weight=2)  # Categories are heavier
                                 if delay > 0:
@@ -236,13 +264,13 @@ class EventScrapingService(LoggerMixin):
                             )
                             continue
                     
-                    # Process and validate events
+                    # Process and validate all collected events
                     processed_events = await self.data_processing_service.process_events(all_events)
                     
-                    # Save to storage
+                    # Save the clean batch to storage
                     saved_count = await self.storage_service.save_events_batch(processed_events)
                     
-                    # Update session stats
+                    # Update final session stats
                     session.stats.new_events_saved = saved_count
                     session.stats.duplicates_skipped = len(processed_events) - saved_count
                     
@@ -257,7 +285,7 @@ class EventScrapingService(LoggerMixin):
                     return processed_events
                     
                 finally:
-                    # Cleanup scraper
+                    # Ensure scraper resources are cleaned up
                     if scraper:
                         await scraper.cleanup()
                     
@@ -277,14 +305,21 @@ class EventScrapingService(LoggerMixin):
         max_events: Optional[int]
     ) -> AsyncIterator[Event]:
         """
-        Scrape a single category with retry logic.
+        A private helper to scrape a single category with retry logic.
+
+        This method wraps the call to the scraper's `scrape_category` method
+        with the `retry_with_backoff` decorator to handle transient errors.
         
         Args:
-            category: Category information
-            max_events: Maximum events to scrape
+            category: The category dictionary to pass to the scraper.
+            max_events: The maximum number of events to scrape for this category.
             
         Yields:
-            Event instances from category
+            `Event` instances from the category.
+
+        Raises:
+            Exception: Re-raises the exception from the scraper to allow the
+                       retry decorator to handle it.
         """
         try:
             event_count = 0
@@ -298,7 +333,7 @@ class EventScrapingService(LoggerMixin):
                     )
                     break
                 
-                # Convert EventCreate -> Event with model defaults
+                # Convert EventCreate -> Event to apply model defaults
                 event_dict = event.dict()
                 yield Event(**event_dict)
                 event_count += 1
@@ -317,7 +352,14 @@ class EventScrapingService(LoggerMixin):
         error: Exception, 
         context: Dict[str, Any]
     ) -> None:
-        """Record error in session."""
+        """
+        A private helper to record an error in the current session object.
+
+        Args:
+            session: The active `ScrapingSession`.
+            error: The exception that occurred.
+            context: A dictionary with context about where the error happened.
+        """
         if not session.errors:
             session.errors = []
         
@@ -330,26 +372,26 @@ class EventScrapingService(LoggerMixin):
     
     async def get_session_stats(self, session_id: str) -> Optional[ScrapingStats]:
         """
-        Get statistics for a specific session.
+        Retrieves the statistics for a specific scraping session from storage.
         
         Args:
-            session_id: Session identifier
+            session_id: The unique identifier of the session.
             
         Returns:
-            Session statistics or None if not found
+            A `ScrapingStats` object for the session, or None if not found.
         """
         session = await self.storage_service.get_session(session_id)
         return session.stats if session else None
     
     async def cancel_session(self, session_id: str) -> bool:
         """
-        Cancel an active scraping session.
+        Cancels a currently active scraping session.
         
         Args:
-            session_id: Session identifier
+            session_id: The identifier of the session to cancel.
             
         Returns:
-            True if session was cancelled
+            True if the session was found and cancelled, False otherwise.
         """
         if self.current_session and self.current_session.session_id == session_id:
             self.current_session.status = SessionStatus.CANCELLED
@@ -364,10 +406,11 @@ class EventScrapingService(LoggerMixin):
     
     async def health_check(self) -> Dict[str, Any]:
         """
-        Perform health check of the scraping service.
+        Performs a health check of the service and its dependencies.
         
         Returns:
-            Health check results
+            A dictionary containing the health status of the main service
+            and its components (storage, rate limiter, etc.).
         """
         health = {
             'service': 'EventScrapingService',

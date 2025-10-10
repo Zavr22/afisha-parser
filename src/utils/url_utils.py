@@ -1,4 +1,11 @@
-"""URL utilities for validation and normalization."""
+"""
+A collection of utilities for URL validation, normalization, and manipulation.
+
+This module provides functions to handle common URL-related tasks such as
+making URLs absolute, cleaning them by removing tracking parameters, validating
+their structure, and extracting specific parts like the domain or path components.
+It also includes helpers specific to the structure of Yandex Afisha URLs.
+"""
 
 from typing import Optional
 from urllib.parse import urlparse, urljoin, parse_qs, urlencode, urlunparse
@@ -7,14 +14,21 @@ import re
 
 def normalize_url(url: str, base_url: Optional[str] = None) -> Optional[str]:
     """
-    Normalize and clean URL.
+    Normalizes and cleans a URL to a consistent, canonical format.
+
+    This function performs several normalization steps:
+    1. Makes relative URLs absolute using the `base_url`.
+    2. Ensures the URL has a scheme (defaults to 'https').
+    3. Converts the domain to lowercase and removes the 'www.' prefix.
+    4. Removes common tracking parameters (e.g., utm_*, fbclid).
+    5. Removes the URL fragment (`#...`).
     
     Args:
-        url: URL to normalize
-        base_url: Base URL for relative URLs
+        url: The URL string to normalize.
+        base_url: The base URL to resolve relative URLs. Required if `url` is relative.
         
     Returns:
-        Normalized URL or None if invalid
+        The normalized URL string, or None if the input is invalid.
     """
     if not url or not isinstance(url, str):
         return None
@@ -76,13 +90,14 @@ def normalize_url(url: str, base_url: Optional[str] = None) -> Optional[str]:
 
 def is_valid_url(url: str) -> bool:
     """
-    Check if URL is valid.
-    
+    Performs a basic validation to check if a string is a well-formed URL.
+
     Args:
-        url: URL to validate
+        url: The URL string to validate.
         
     Returns:
-        True if URL is valid
+        True if the URL has a valid scheme (http/https) and network location,
+        False otherwise.
     """
     if not url or not isinstance(url, str):
         return False
@@ -102,13 +117,16 @@ def is_valid_url(url: str) -> bool:
 
 def extract_domain(url: str) -> Optional[str]:
     """
-    Extract domain from URL.
+    Extracts the domain name from a URL.
+
+    This function removes the scheme, path, query, fragment, 'www.' prefix,
+    and port number, returning only the core domain.
     
     Args:
-        url: URL to extract domain from
+        url: The URL to extract the domain from.
         
     Returns:
-        Domain string or None if invalid
+        The domain string (e.g., 'example.com') or None if the URL is invalid.
     """
     if not url:
         return None
@@ -133,14 +151,14 @@ def extract_domain(url: str) -> Optional[str]:
 
 def is_same_domain(url1: str, url2: str) -> bool:
     """
-    Check if two URLs are from the same domain.
+    Checks if two URLs belong to the same domain.
     
     Args:
-        url1: First URL
-        url2: Second URL
+        url1: The first URL.
+        url2: The second URL.
         
     Returns:
-        True if same domain
+        True if both URLs have the same domain, False otherwise.
     """
     domain1 = extract_domain(url1)
     domain2 = extract_domain(url2)
@@ -150,15 +168,19 @@ def is_same_domain(url1: str, url2: str) -> bool:
 
 def build_url(base_url: str, path: str, **params) -> str:
     """
-    Build URL from base URL, path, and query parameters.
+    Constructs a full URL from a base URL, a path, and query parameters.
+
+    This helper handles joining the base and path correctly and encodes the
+    provided parameters into a query string.
     
     Args:
-        base_url: Base URL
-        path: URL path
-        **params: Query parameters
+        base_url: The base URL (e.g., 'https://example.com').
+        path: The URL path (e.g., '/search').
+        **params: Keyword arguments to be used as query parameters.
+                  Parameters with a value of `None` will be excluded.
         
     Returns:
-        Complete URL
+        The complete, constructed URL string.
     """
     # Ensure base_url doesn't end with slash and path starts with slash
     base_url = base_url.rstrip('/')
@@ -179,13 +201,13 @@ def build_url(base_url: str, path: str, **params) -> str:
 
 def is_yandex_afisha_url(url: str) -> bool:
     """
-    Check if URL is from Yandex Afisha.
+    Checks if a URL belongs to the Yandex Afisha domain.
     
     Args:
-        url: URL to check
+        url: The URL to check.
         
     Returns:
-        True if Yandex Afisha URL
+        True if the URL's domain is 'afisha.yandex.ru', False otherwise.
     """
     if not url:
         return False
@@ -196,13 +218,16 @@ def is_yandex_afisha_url(url: str) -> bool:
 
 def extract_event_id_from_url(url: str) -> Optional[str]:
     """
-    Extract event ID from Yandex Afisha URL.
+    Extracts an event identifier from a Yandex Afisha event URL path.
+
+    It assumes a URL structure like `/moscow/category/event-name/...` and
+    returns the `event-name` part.
     
     Args:
-        url: Yandex Afisha event URL
+        url: The Yandex Afisha event URL.
         
     Returns:
-        Event ID or None if not found
+        The event ID string or None if it cannot be extracted.
     """
     if not url or not is_yandex_afisha_url(url):
         return None
@@ -226,13 +251,16 @@ def extract_event_id_from_url(url: str) -> Optional[str]:
 
 def get_category_from_url(url: str) -> Optional[str]:
     """
-    Extract category from Yandex Afisha URL.
+    Extracts the category name from a Yandex Afisha URL path.
+
+    It assumes a URL structure like `/moscow/category/...` and returns the
+    `category` part.
     
     Args:
-        url: Yandex Afisha URL
+        url: The Yandex Afisha URL.
         
     Returns:
-        Category name or None if not found
+        The category name string or None if it cannot be extracted.
     """
     if not url or not is_yandex_afisha_url(url):
         return None
@@ -255,14 +283,17 @@ def get_category_from_url(url: str) -> Optional[str]:
 
 def clean_url_for_display(url: str, max_length: int = 60) -> str:
     """
-    Clean URL for display purposes.
+    Cleans and truncates a URL to make it suitable for display in a UI.
+
+    It removes the scheme and 'www.' prefix and intelligently truncates the
+    path if the URL exceeds the maximum length.
     
     Args:
-        url: URL to clean
-        max_length: Maximum display length
+        url: The URL to clean.
+        max_length: The maximum desired length for the display URL.
         
     Returns:
-        Cleaned URL for display
+        A cleaned and potentially truncated URL string.
     """
     if not url:
         return ""
@@ -303,13 +334,15 @@ def clean_url_for_display(url: str, max_length: int = 60) -> str:
 
 def is_image_url(url: str) -> bool:
     """
-    Check if URL points to an image.
+    Checks if a URL likely points to an image file.
+
+    The check is based on the file extension in the URL path.
     
     Args:
-        url: URL to check
+        url: The URL to check.
         
     Returns:
-        True if URL appears to be an image
+        True if the URL has a common image file extension, False otherwise.
     """
     if not url:
         return False
@@ -327,14 +360,17 @@ def is_image_url(url: str) -> bool:
 
 def add_url_params(url: str, **params) -> str:
     """
-    Add parameters to existing URL.
+    Safely adds or updates query parameters on an existing URL.
+
+    This function preserves existing query parameters and correctly encodes
+    the new ones.
     
     Args:
-        url: Base URL
-        **params: Parameters to add
+        url: The base URL, which may or may not have existing parameters.
+        **params: Keyword arguments to be added as query parameters.
         
     Returns:
-        URL with added parameters
+        The URL with the new parameters added.
     """
     if not url:
         return url
