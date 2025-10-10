@@ -1,6 +1,7 @@
 version: '3.8'
 
 services:
+  # MongoDB Database
   mongodb:
     image: mongo:7.0
     container_name: afisha_mongodb
@@ -16,12 +17,49 @@ services:
       - mongodb_config:/data/configdb
     networks:
       - afisha_network
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
+
+  # Afisha Parser Application
+  parser:
+    build: 
+      context: .
+      dockerfile: Dockerfile
+    container_name: afisha_parser
+    restart: unless-stopped
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    env_file:
+      - .env.docker
+    volumes:
+      - ./logs:/app/logs
+      - ./data:/app/data
+    networks:
+      - afisha_network
+    environment:
+      - MONGO_HOST=mongodb
+    healthcheck:
+      test: ["CMD", "python", "-c", "import sys; sys.path.insert(0, '/app/src'); from main import AfishaParserApp; import asyncio; app = AfishaParserApp(); print('healthy' if asyncio.run(app.health_check())['status'] == 'healthy' else 'unhealthy')"]
+      interval: 60s
+      timeout: 30s
+      retries: 3
+      start_period: 120s
 
 volumes:
   mongodb_data:
+    driver: local
   mongodb_config:
+    driver: local
 
 networks:
   afisha_network:
     driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
 
