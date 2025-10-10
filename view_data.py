@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """
-Utility script to view parsed data from MongoDB
+Utility script to view parsed data from MongoDB.
+
+This script connects to the MongoDB database, displays summary statistics
+(total events, events per category), and shows a sample of the most
+recently scraped events. It also provides instructions for connecting
+directly to the database for more detailed inspection.
 """
 
 import sys
@@ -12,11 +17,25 @@ from pymongo.errors import ConnectionFailure
 import json
 
 
-def print_separator(char="=", length=60):
+def print_separator(char: str = "=", length: int = 60):
+    """
+    Prints a separator line to the console.
+
+    Args:
+        char (str): The character to use for the line.
+        length (int): The length of the line.
+    """
     print(char * length)
 
 
 def main():
+    """
+    Main function to display data from the database.
+
+    Connects to MongoDB, prints overall statistics, shows a breakdown of
+    events by category, and displays the five most recently added events.
+    Handles connection errors gracefully.
+    """
     try:
         print_separator()
         print("Yandex Afisha - Data Viewer")

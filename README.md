@@ -1,134 +1,123 @@
 # 🎭 Yandex Afisha Parser
 
-Парсер событий из Яндекс.Афиши для Москвы с сохранением в MongoDB.
+A Python-based web scraper that extracts event information from Yandex.Afisha (for Moscow) and saves it to a MongoDB database.
 
-## 🚀 Быстрый старт
+This project is designed to be resilient and user-friendly, using `undetected-chromedriver` to handle bot detection and providing a straightforward setup with Docker.
 
-### Локальный запуск (Mac/Linux)
+## ✨ Features
 
-```bash
-# 1. Клонируйте репозиторий
-git clone <repository-url>
-cd afisha-parser
+- **Multi-Category Scraping**: Gathers events from various categories like Cinema, Concerts, Theatre, and more.
+- **Dynamic Content Handling**: Automatically clicks "Show More" buttons to load and parse all events on a page.
+- **Bot Detection Evasion**: Uses `undetected-chromedriver` to appear as a regular user, reducing the chance of being blocked.
+- **Manual CAPTCHA Solving**: If a CAPTCHA is detected, the script pauses and waits for you to solve it in the browser, then seamlessly resumes.
+- **Persistent Storage**: Saves scraped data to a MongoDB database, automatically preventing duplicate entries.
+- **Easy Setup**: Get started quickly with a single command using Docker Compose or a convenient shell script.
 
-# 2. Запустите скрипт (автоматически установит все зависимости)
-bash run.sh
-```
+## 🚀 Quick Start
 
-Скрипт автоматически:
-- Создаст виртуальное окружение Python
-- Установит все зависимости
-- Запустит MongoDB в Docker
-- Откроет Chrome браузер
-- Начнет парсинг
+### Docker (Recommended)
 
-### Запуск в Docker
+This is the easiest way to run the parser and the database together.
 
 ```bash
-# Запуск всей системы (парсер + MongoDB)
+# Build and run the entire system (parser + MongoDB)
 docker-compose up --build
 ```
 
-## 📋 Требования
+### Local Setup (macOS / Linux)
 
-- **Python 3.9+**
-- **Docker** и **Docker Compose**
-- **Chrome браузер** (для локального запуска)
-
-## 🔧 Что парсится
-
-Парсер собирает информацию о событиях из следующих категорий:
-
-1. **Кино** 🎬
-2. **Концерты** 🎵
-3. **Театр** 🎭
-4. **Детям** 👶
-5. **Выставки** 🖼️
-
-Для каждого события собирается:
-- Название
-- URL
-- Описание
-- Дата и время
-- Место проведения
-- Цена
-- Изображение
-- Категория
-
-## 🤖 Anti-CAPTCHA
-
-Парсер использует **undetected-chromedriver** для обхода CAPTCHA. При появлении CAPTCHA:
-
-1. Браузер остается открытым
-2. Парсер ждет **120-180 секунд**
-3. Вы решаете CAPTCHA вручную
-4. Парсер автоматически продолжает работу
-
-## 📊 Просмотр данных
+A convenience script is provided to automate the setup process.
 
 ```bash
-# Показать все события из базы данных
-python view_data.py
+# 1. Clone the repository
+git clone <repository-url>
+cd <repository-directory>
 
-# Или подключитесь к MongoDB напрямую
-mongosh mongodb://localhost:27017/afisha
+# 2. Run the setup script
+# This will create a virtual environment, install dependencies,
+# start MongoDB in Docker, and launch the parser.
+bash run.sh
 ```
 
-## 🗂️ Структура проекта
+## 📋 Requirements
+
+- **Python 3.9+**
+- **Docker** and **Docker Compose**
+- **Google Chrome** (required for local execution)
+
+## 🔧 Usage
+
+### Running the Parser
+
+Once the setup is complete, you can run the parser using one of the methods described in the **Quick Start** section. The parser will log its progress to the console and to a file in the `logs/` directory.
+
+### Viewing Scraped Data
+
+A utility script is provided to get a quick overview of the data in the database.
+
+```bash
+# Display statistics and view the 5 most recently added events
+python view_data.py
+```
+
+For a more detailed view, you can connect directly to the MongoDB instance:
+
+```bash
+# Connect to the MongoDB container
+docker exec -it afisha_mongodb mongosh -u admin -p password123
+
+# Inside the mongosh shell:
+> use afisha_db
+> db.events.find().pretty()
+```
+
+## 🗂️ Project Structure
 
 ```
 afisha-parser/
 ├── src/
-│   ├── main.py           # Точка входа
-│   ├── scraper.py        # Логика парсинга (Selenium + undetected-chromedriver)
-│   ├── database.py       # Работа с MongoDB
-│   └── config.py         # Конфигурация
-├── logs/                 # Логи парсера
-├── run.sh               # Скрипт запуска для Mac/Linux
-├── docker-compose.yml   # Docker Compose конфигурация
-├── Dockerfile           # Dockerfile для парсера
-├── requirements.txt     # Python зависимости
-├── view_data.py        # Утилита для просмотра данных
-└── README.md           # Этот файл
+│   ├── main.py           # Main entry point for the application
+│   ├── scraper.py        # Core scraping logic (Selenium + undetected-chromedriver)
+│   ├── database.py       # MongoDB connection and data handling
+│   └── config.py         # All configuration settings
+├── logs/                 # Stores log files
+├── run.sh                # Setup and execution script for Mac/Linux
+├── docker-compose.yml    # Docker Compose configuration for the system
+├── Dockerfile            # Dockerfile for the Python parser application
+├── requirements.txt      # Python dependencies
+├── view_data.py          # Utility to view data from the database
+└── README.md             # This file
 ```
 
-## ⚙️ Конфигурация
+## ⚙️ Configuration
 
-Основные настройки в `src/config.py`:
+Key settings can be adjusted in `src/config.py` or by setting environment variables:
 
-- `MONGODB_URI` - URI MongoDB
-- `HEADLESS` - Запуск браузера в headless режиме
-- `WAIT_AFTER_LOAD` - Задержка после загрузки страницы
-- `MAX_CATEGORIES` - Количество категорий для парсинга
+- `MONGO_HOST`: MongoDB host (default: `localhost`).
+- `MONGO_PORT`: MongoDB port (default: `27017`).
+- `MONGO_DB`: The name of the database (default: `afisha_db`).
+- `HEADLESS`: Run the browser in headless mode (`true` or `false`).
+- `MAX_CATEGORIES`: Limit the number of categories to scrape (e.g., `5`).
+- `PARSE_EVENT_DETAILS`: Whether to scrape detailed info from each event page (slower).
+- `CAPTCHA_WAIT_TIMEOUT`: How long to wait for manual CAPTCHA solving (in seconds).
 
-## 🐛 Отладка
+## 🤖 Anti-CAPTCHA Workflow
 
-Подробности см. в [DEBUGGING_GUIDE.md](DEBUGGING_GUIDE.md)
+The parser is designed to handle CAPTCHAs gracefully:
 
-## 📝 Логи
+1.  When a CAPTCHA is detected, the browser window will remain open.
+2.  The parser will pause and log a warning message, waiting for up to **120-180 seconds**.
+3.  Solve the CAPTCHA manually in the browser.
+4.  Once solved, the parser will automatically detect the change and continue its work.
 
-Логи сохраняются в:
-- **Локально**: `logs/parser.log`
+## 📝 Logging
+
+Logs are saved to the following locations:
+- **Local**: `logs/parser.log`
 - **Docker**: `/app/logs/parser.log`
 
-## ⚡ Производительность
+Debug screenshots for CAPTCHA events or errors are also saved in the same directory.
 
-- **~200-250 событий** за один запуск (5 категорий)
-- **~4-5 минут** общее время парсинга
-- Автоматическое нажатие кнопки "Показать ещё"
-- Дедупликация событий в базе данных
+## 📄 License
 
-## 🔄 Обновление
-
-```bash
-git pull
-pip install -r requirements.txt
-```
-
-## 📄 Лицензия
-
-MIT License
-
-## 🤝 Автор
-
-Создано для парсинга событий Яндекс.Афиши в Москве
+This project is licensed under the MIT License.

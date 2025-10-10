@@ -23,12 +23,33 @@ logger = logging.getLogger(__name__)
 
 
 class AfishaSeleniumParser:
+    """
+    A Selenium-based parser for Yandex Afisha.
+
+    This class encapsulates the logic for web scraping, including browser setup,
+    page interaction, CAPTCHA handling, and data extraction. It uses
+    `undetected-chromedriver` to minimize the chances of being blocked.
+    """
     def __init__(self, headless: bool = True):
+        """
+        Initializes the parser.
+
+        Args:
+            headless (bool): If True, runs the browser in headless mode.
+        """
         self.headless = headless
         self.driver = None
         
     def start(self):
-        """Start Chrome with undetected-chromedriver"""
+        """
+        Starts the Chrome browser with `undetected-chromedriver`.
+
+        Configures the browser with specific options for stealth and stability,
+        then launches it.
+
+        Raises:
+            Exception: If the browser fails to start.
+        """
         logger.info("Starting Chrome with undetected-chromedriver...")
         
         options = uc.ChromeOptions()
@@ -60,18 +81,28 @@ class AfishaSeleniumParser:
             raise
     
     def close(self):
-        """Close the browser"""
+        """
+        Closes the browser window and quits the driver.
+        """
         if self.driver:
             self.driver.quit()
         logger.info("Browser closed")
     
-    def human_like_delay(self, min_sec=1, max_sec=3):
-        """Add random human-like delay"""
+    def human_like_delay(self, min_sec: int = 1, max_sec: int = 3):
+        """
+        Pauses execution for a random duration to mimic human behavior.
+
+        Args:
+            min_sec (int): The minimum delay in seconds.
+            max_sec (int): The maximum delay in seconds.
+        """
         delay = random.uniform(min_sec, max_sec)
         time.sleep(delay)
     
     def close_popups(self):
-        """Close any popups or overlays"""
+        """
+        Finds and clicks buttons to close pop-ups or overlays on the page.
+        """
         try:
             self.human_like_delay(1, 2)
             
@@ -95,7 +126,12 @@ class AfishaSeleniumParser:
             logger.debug(f"No popups to close: {e}")
     
     def scroll_page(self, scrolls: int = 5):
-        """Scroll page with human-like behavior"""
+        """
+        Scrolls the page down in a human-like manner to trigger lazy-loaded content.
+
+        Args:
+            scrolls (int): The number of times to scroll the page.
+        """
         for i in range(scrolls):
             # Random scroll position
             scroll_to = random.randint(300, 800)
@@ -108,7 +144,15 @@ class AfishaSeleniumParser:
             logger.debug(f"Scroll {i + 1}/{scrolls}")
     
     def get_categories(self) -> List[Dict]:
-        """Extract available event categories"""
+        """
+        Extracts the list of available event categories from the main page.
+
+        If extraction from the page fails, it falls back to a default list.
+
+        Returns:
+            List[Dict]: A list of dictionaries, where each dictionary
+                        represents a category and contains 'name', 'title', and 'url'.
+        """
         logger.info("Extracting categories...")
         categories = []
         
@@ -192,8 +236,14 @@ class AfishaSeleniumParser:
     
     def get_selections(self, category: str) -> List[Dict]:
         """
-        Get selection (subcategory) URLs for a category
-        Returns list of {'name': str, 'url': str}
+        Gets a list of subcategory (selection) URLs for a given category.
+
+        Args:
+            category (str): The name of the parent category.
+
+        Returns:
+            List[Dict]: A list of dictionaries, each containing the 'name'
+                        and 'url' of a selection.
         """
         try:
             logger.debug(f"Finding selections for category: {category}")
@@ -245,8 +295,15 @@ class AfishaSeleniumParser:
     
     def parse_event_details(self, event_url: str) -> Dict:
         """
-        Parse detailed information from individual event page
-        Returns dict with description, schedule, prices, etc.
+        Parses detailed information from an individual event page.
+
+        This includes the full description, prices, and schedule information.
+
+        Args:
+            event_url (str): The URL of the event details page.
+
+        Returns:
+            Dict: A dictionary containing the extracted details.
         """
         try:
             logger.debug(f"Parsing event details: {event_url}")
@@ -331,7 +388,12 @@ class AfishaSeleniumParser:
             return {}
     
     def check_for_captcha(self) -> bool:
-        """Check if CAPTCHA is present"""
+        """
+        Checks if a CAPTCHA challenge is present on the current page.
+
+        Returns:
+            bool: True if a CAPTCHA is detected, False otherwise.
+        """
         try:
             page_source = self.driver.page_source
             if 'Я не робот' in page_source or 'SmartCaptcha' in page_source:
@@ -340,54 +402,73 @@ class AfishaSeleniumParser:
         except:
             return False
     
-    def wait_for_captcha_solution(self, max_wait_seconds=120):
+    def wait_for_captcha_solution(self, max_wait_seconds: int = 120):
         """
-        Wait for user to solve CAPTCHA manually
-        Returns True if CAPTCHA was solved, False if timeout
+        Waits for the user to solve a CAPTCHA manually in the browser.
+
+        The script will pause and wait until the CAPTCHA element disappears or
+        the timeout is reached.
+
+        Args:
+            max_wait_seconds (int): The maximum time to wait in seconds.
+
+        Returns:
+            bool: True if the CAPTCHA was solved, False if a timeout occurred.
         """
         if not self.check_for_captcha():
             return True  # No CAPTCHA, continue
         
         logger.warning("=" * 60)
-        logger.warning("🔴 CAPTCHA ОБНАРУЖЕНА!")
+        logger.warning("🔴 CAPTCHA DETECTED!")
         logger.warning("=" * 60)
-        logger.warning(f"⏰ Ожидание {max_wait_seconds} секунд...")
-        logger.warning("📝 Решите CAPTCHA в открытом браузере")
-        logger.warning("✅ Парсер продолжит автоматически после решения")
+        logger.warning(f"⏰ Waiting for {max_wait_seconds} seconds...")
+        logger.warning("📝 Please solve the CAPTCHA in the open browser.")
+        logger.warning("✅ The parser will resume automatically after solution.")
         logger.warning("=" * 60)
         
         import time
         start_time = time.time()
-        check_interval = 2  # Проверять каждые 2 секунды
+        check_interval = 2  # Check every 2 seconds
         
         while time.time() - start_time < max_wait_seconds:
-            # Проверить, исчезла ли CAPTCHA
+            # Check if CAPTCHA has disappeared
             if not self.check_for_captcha():
                 elapsed = int(time.time() - start_time)
                 logger.info("=" * 60)
-                logger.info(f"✅ CAPTCHA решена за {elapsed} секунд!")
-                logger.info("🚀 Продолжаю парсинг...")
+                logger.info(f"✅ CAPTCHA solved in {elapsed} seconds!")
+                logger.info("🚀 Resuming parsing...")
                 logger.info("=" * 60)
-                time.sleep(2)  # Небольшая пауза после решения
+                time.sleep(2)  # Brief pause after solution
                 return True
             
-            # Показать прогресс
+            # Show progress
             elapsed = int(time.time() - start_time)
             remaining = max_wait_seconds - elapsed
-            if elapsed % 10 == 0:  # Каждые 10 секунд
-                logger.info(f"⏳ Ожидание... Осталось ~{remaining} сек")
+            if elapsed % 10 == 0:  # Every 10 seconds
+                logger.info(f"⏳ Waiting... ~{remaining} seconds remaining.")
             
             time.sleep(check_interval)
         
-        # Таймаут
+        # Timeout
         logger.error("=" * 60)
-        logger.error(f"⏰ Таймаут {max_wait_seconds} секунд истек")
-        logger.error("❌ CAPTCHA не была решена")
+        logger.error(f"⏰ Timeout of {max_wait_seconds} seconds reached.")
+        logger.error("❌ CAPTCHA was not solved.")
         logger.error("=" * 60)
         return False
     
     def parse_events_from_page(self, category: str) -> List[Dict]:
-        """Parse events from current page"""
+        """
+        Parses all event cards from the currently loaded page.
+
+        This method handles clicking "Show more" buttons to load all events,
+        then iterates through the event cards to extract their data.
+
+        Args:
+            category (str): The category being parsed, used for logging and context.
+
+        Returns:
+            List[Dict]: A list of dictionaries, each representing a parsed event.
+        """
         events = []
         
         try:
@@ -421,7 +502,7 @@ class AfishaSeleniumParser:
             
             # Click "Show more" buttons to load all events
             logger.info("Clicking 'Show more' buttons to load all events...")
-            max_clicks = 15  # Максимум кликов
+            max_clicks = 15  # Max clicks to prevent infinite loops
             clicks_made = 0
             
             for click_num in range(max_clicks):
@@ -463,9 +544,9 @@ class AfishaSeleniumParser:
             # CORRECT selectors based on real Yandex Afisha structure
             # Events are in cards with class DggLY9
             xpath_selectors = [
-                # Основной способ: карточки событий
+                # Primary method: event cards
                 '//div[@class="DggLY9"]',
-                # Fallback: любые элементы с data-test-id для событий
+                # Fallback: any elements with data-test-id for events
                 '//a[@data-test-id="eventCard.link"]',
             ]
             
@@ -529,7 +610,20 @@ class AfishaSeleniumParser:
         return events
     
     def _extract_event_data(self, element, category: str) -> Optional[Dict]:
-        """Extract event data from Yandex Afisha event card (DggLY9 structure)"""
+        """
+        Extracts structured data from a single event's web element.
+
+        This method is designed to handle the complex structure of Yandex Afisha's
+        event cards and has fallback mechanisms to find the necessary data.
+
+        Args:
+            element: The Selenium WebElement representing the event card.
+            category (str): The category of the event.
+
+        Returns:
+            Optional[Dict]: A dictionary with the event's data, or None if
+                            essential information (title, URL) could not be found.
+        """
         try:
             tag_name = element.tag_name.lower()
             title = None
@@ -689,7 +783,16 @@ class AfishaSeleniumParser:
             return None
     
     def parse_category(self, category: Dict) -> List[Dict]:
-        """Parse all events from a category (including selections)"""
+        """
+        Parses all events from a given category, including its subcategories (selections).
+
+        Args:
+            category (Dict): A dictionary representing the category to parse,
+                             containing 'name', 'title', and 'url'.
+
+        Returns:
+            List[Dict]: A list of all event data dictionaries found in the category.
+        """
         logger.info(f"Parsing category: {category['title']} ({category['url']})")
         
         all_events = []
@@ -792,7 +895,15 @@ class AfishaSeleniumParser:
             return []
     
     def parse_all_events(self) -> List[Dict]:
-        """Parse events from all categories"""
+        """
+        The main parsing loop that iterates through all configured categories.
+
+        It navigates to the base URL, gets the list of categories, and then
+        calls `parse_category` for each one.
+
+        Returns:
+            List[Dict]: A list of all event data dictionaries found across all categories.
+        """
         all_events = []
         
         try:

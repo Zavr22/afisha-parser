@@ -13,14 +13,28 @@ logger = logging.getLogger(__name__)
 
 
 class Database:
+    """
+    Handles all interactions with the MongoDB database.
+
+    This class provides methods to connect to the database, create indexes,
+    save single or batch events, and retrieve event data.
+    """
     def __init__(self):
-        self.client = None
+        """
+        Initializes the Database instance and establishes a connection.
+        """
+        self.client: Optional[MongoClient] = None
         self.db = None
         self.events_collection = None
         self.connect()
     
     def connect(self):
-        """Connect to MongoDB"""
+        """
+        Connects to the MongoDB server using settings from the config.
+
+        Raises:
+            ConnectionFailure: If the connection to MongoDB fails.
+        """
         try:
             self.client = MongoClient(
                 config.mongo_uri,
@@ -37,7 +51,12 @@ class Database:
             raise
     
     def _create_indexes(self):
-        """Create indexes for better query performance"""
+        """
+        Creates necessary indexes on the events collection for performance.
+
+        Ensures a unique index on 'url' to prevent duplicate entries, and
+        indexes on 'category' and 'date' for faster querying.
+        """
         try:
             # Create unique index on event URL to prevent duplicates
             self.events_collection.create_index([('url', ASCENDING)], unique=True)
@@ -51,8 +70,16 @@ class Database:
     
     def save_event(self, event_data: Dict) -> bool:
         """
-        Save a single event to database
-        Returns True if saved, False if duplicate
+        Saves a single event to the database.
+
+        The event data is augmented with a `scraped_at` timestamp. If the
+        event URL already exists, it is skipped.
+
+        Args:
+            event_data (Dict): A dictionary containing the event's data.
+
+        Returns:
+            bool: True if the event was saved successfully, False otherwise.
         """
         try:
             event_data['scraped_at'] = datetime.utcnow()
@@ -68,8 +95,13 @@ class Database:
     
     def save_events_batch(self, events: List[Dict]) -> int:
         """
-        Save multiple events to database
-        Returns count of successfully saved events
+        Saves a list of events to the database.
+
+        Args:
+            events (List[Dict]): A list of event data dictionaries.
+
+        Returns:
+            int: The number of events that were successfully saved.
         """
         saved_count = 0
         for event in events:
@@ -78,33 +110,74 @@ class Database:
         return saved_count
     
     def get_event_by_url(self, url: str) -> Optional[Dict]:
-        """Get event by URL"""
+        """
+        Retrieves a single event from the database by its URL.
+
+        Args:
+            url (str): The URL of the event to retrieve.
+
+        Returns:
+            Optional[Dict]: The event data, or None if not found.
+        """
         return self.events_collection.find_one({'url': url})
     
     def get_events_by_category(self, category: str) -> List[Dict]:
-        """Get all events in a category"""
+        """
+        Retrieves all events belonging to a specific category.
+
+        Args:
+            category (str): The category name to filter by.
+
+        Returns:
+            List[Dict]: A list of events in the specified category.
+        """
         return list(self.events_collection.find({'category': category}))
     
     def get_all_events(self) -> List[Dict]:
-        """Get all events"""
+        """
+        Retrieves all events from the database.
+
+        Returns:
+            List[Dict]: A list of all events.
+        """
         return list(self.events_collection.find())
     
     def count_events(self) -> int:
-        """Get total count of events"""
+        """
+        Counts the total number of events in the database.
+
+        Returns:
+            int: The total event count.
+        """
         return self.events_collection.count_documents({})
     
     def count_events_by_category(self, category: str) -> int:
-        """Get count of events in a category"""
+        """
+        Counts the number of events in a specific category.
+
+        Args:
+            category (str): The category name to count events for.
+
+        Returns:
+            int: The number of events in the category.
+        """
         return self.events_collection.count_documents({'category': category})
     
-    def delete_all_events(self):
-        """Delete all events from database"""
+    def delete_all_events(self) -> int:
+        """
+        Deletes all events from the database.
+
+        Returns:
+            int: The number of events deleted.
+        """
         result = self.events_collection.delete_many({})
         logger.info(f"Deleted {result.deleted_count} events")
         return result.deleted_count
     
     def close(self):
-        """Close database connection"""
+        """
+        Closes the connection to the MongoDB database.
+        """
         if self.client:
             self.client.close()
             logger.info("Database connection closed")
