@@ -1,0 +1,11 @@
+{
+  "base_url": "https://afisha.yandex.ru/moscow",
+  "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+  "headless": true,
+  "max_categories": 6,
+  "parse_selections": true,
+  "parse_event_details": false,
+  "max_selections_per_category": 5,
+  "max_events_for_details": 10
+}
+
