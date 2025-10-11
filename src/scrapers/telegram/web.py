@@ -103,7 +103,7 @@ class TelegramChannelScraper(AfishaScraper, LoggerMixin):
                 if not name:
                     continue
                 title = item.get('title') or name
-                url = item.get('url') or f"https://t.me/{name}"
+                url = item.get('url') or f"https://t.me/s/{name}"
                 channels.append({'name': name, 'title': title, 'url': url})
             return channels
         except Exception as e:
