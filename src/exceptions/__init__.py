@@ -1,4 +1,16 @@
-"""Custom exceptions for the Afisha parser."""
+"""
+Custom Exceptions Package.
+
+This package consolidates all custom exceptions used throughout the application,
+organizing them into domain-specific modules:
+
+- `scraper_exceptions`: For errors related to web scraping activities.
+- `database_exceptions`: For errors related to database operations.
+- `service_exceptions`: For errors occurring in the business logic or service layer.
+
+This centralized approach makes it easier to manage and handle errors consistently.
+
+"""
 
 from .scraper_exceptions import (
     ScraperException,

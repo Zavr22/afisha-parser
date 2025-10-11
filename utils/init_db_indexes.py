@@ -1,15 +1,24 @@
 #!/usr/bin/env python3
 """
-Initialize MongoDB indexes for the Afisha parser.
+Initializes necessary MongoDB indexes for the Afisha parser application.
 
-Creates:
-- events.url unique index
-- events.category index
-- events.created_at index
+This script connects to the MongoDB database specified in the application's
+configuration and creates several indexes on the `events` collection to improve
+query performance and enforce data integrity.
+
+Specifically, it creates:
+- A unique index on the `url` field to prevent duplicate events.
+- An index on the `category` field for faster category-based lookups.
+- An index on the `created_at` field for efficient time-based queries.
+
+This script is idempotent and can be run multiple times safely, as MongoDB
+will only create the indexes if they do not already exist.
 
 Usage:
-  source .venv/bin/activate
-  python utils/init_db_indexes.py
+  1. Make sure your virtual environment is activated:
+     `source .venv/bin/activate`
+  2. Run the script from the project root:
+     `python utils/init_db_indexes.py`
 """
 
 import asyncio
@@ -23,6 +32,9 @@ from utils.logging import setup_logging
 
 
 async def main():
+    """
+    Connects to the database and ensures all required indexes are created.
+    """
     setup_logging(level="INFO", json_logs=False)
     conn = AsyncDatabaseConnection()
     try:

@@ -1,6 +1,26 @@
 #!/usr/bin/env python3
 """
-Quick database stats utility - minimal version for fast checks.
+A utility script to display quick, high-level statistics about the data
+in the MongoDB database.
+
+This script provides a fast way to check the state of the database without
+the overhead of a more complex tool. It connects to the database, retrieves
+key metrics, prints them to the console, and then disconnects.
+
+The statistics displayed include:
+- Total number of events in the database.
+- Number of unique categories found.
+- Timestamp of the most recently scraped event.
+- A breakdown of the top 5 categories by event count.
+
+This is useful for a quick health check or to get a snapshot of the data
+after a parsing run.
+
+Usage:
+  1. Make sure your virtual environment is activated:
+     `source .venv/bin/activate`
+  2. Run the script from the project root:
+     `python utils/quick_stats.py`
 """
 
 import asyncio
@@ -18,7 +38,13 @@ except ImportError as e:
 
 
 async def quick_stats():
-    """Display quick database statistics."""
+    """
+    Connects to the database, fetches key statistics, and prints them.
+
+    This function performs several aggregations to get a quick overview of the
+    `events` collection, including total counts, category distribution, and the
+    latest entry time. It handles its own database connection lifecycle.
+    """
     db_conn = None
     try:
         db_conn = AsyncDatabaseConnection()

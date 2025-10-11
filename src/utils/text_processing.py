@@ -1,4 +1,20 @@
-"""Text processing utilities for cleaning and extracting data."""
+"""
+A collection of text processing and normalization utilities.
+
+This module provides a suite of functions for cleaning, normalizing, and
+extracting specific pieces of information from raw text. These are commonly
+used after scraping web content to prepare it for storage or further processing.
+
+Functions include:
+- `clean_text`: A general-purpose text cleaner.
+- `normalize_whitespace`: Standardizes spaces and newlines.
+- `extract_price`, `extract_date`, `extract_numbers`, `extract_phone_numbers`,
+  `extract_emails`, `extract_urls`: Functions to extract specific data types.
+- `sanitize_filename`: Creates safe filenames from arbitrary text.
+- `truncate_text`: Shortens text to a specified length.
+- `contains_cyrillic`: Checks for the presence of Cyrillic characters.
+- `remove_emojis`: Strips emoji characters from text.
+"""
 
 import re
 from typing import Optional, List, Union
@@ -8,13 +24,19 @@ import html
 
 def clean_text(text: Optional[str]) -> Optional[str]:
     """
-    Clean and normalize text content.
+    Performs a comprehensive cleaning and normalization of a text string.
+
+    This function applies a series of cleaning steps:
+    1. Decodes HTML entities (e.g., `&amp;` becomes `&`).
+    2. Normalizes whitespace using `normalize_whitespace`.
+    3. Removes Unicode control characters.
+    4. Removes zero-width characters.
     
     Args:
-        text: Input text to clean
+        text: The input string to clean.
         
     Returns:
-        Cleaned text or None if input was None/empty
+        The cleaned text, or None if the input was None, empty, or only whitespace.
     """
     if not text or not isinstance(text, str):
         return None
@@ -36,13 +58,18 @@ def clean_text(text: Optional[str]) -> Optional[str]:
 
 def normalize_whitespace(text: str) -> str:
     """
-    Normalize whitespace in text.
+    Normalizes all whitespace within a string.
+
+    This function collapses any sequence of whitespace characters (spaces, tabs,
+    newlines) into a single space, and multiple consecutive newlines into a
+
+    single newline. It also strips leading/trailing whitespace.
     
     Args:
-        text: Input text
+        text: The input string.
         
     Returns:
-        Text with normalized whitespace
+        The string with normalized whitespace.
     """
     if not text:
         return text
@@ -58,13 +85,18 @@ def normalize_whitespace(text: str) -> str:
 
 def extract_price(text: str) -> Optional[str]:
     """
-    Extract price information from text.
+    Extracts price information from a string using common Russian patterns.
+
+    It looks for numbers followed by currency symbols (₽, руб) or keywords
+    like "от" (from) and "до" (to). It also recognizes keywords for free
+    events like "бесплатно" or "свободный вход".
     
     Args:
-        text: Text containing price information
+        text: The text containing price information.
         
     Returns:
-        Extracted price string or None
+        A formatted price string (e.g., "500 ₽", "Бесплатно") or None if no
+        price information is found.
     """
     if not text:
         return None
@@ -102,13 +134,16 @@ def extract_price(text: str) -> Optional[str]:
 
 def extract_date(text: str) -> Optional[str]:
     """
-    Extract date information from text.
+    Extracts the first matching date or time string from text.
+
+    It searches for various common Russian date formats (e.g., "15 декабря 2023",
+    "15.12.2023"), relative dates ("сегодня", "завтра"), and time formats ("19:30").
     
     Args:
-        text: Text containing date information
+        text: The text containing date information.
         
     Returns:
-        Extracted date string or None
+        The first found date or time string, or None if nothing matches.
     """
     if not text:
         return None
@@ -150,13 +185,16 @@ def extract_date(text: str) -> Optional[str]:
 
 def sanitize_filename(filename: str) -> str:
     """
-    Sanitize filename for safe file system usage.
+    Sanitizes a string to make it a safe filename for most file systems.
+
+    This function replaces reserved characters (`<>:"/\\|?*`) with underscores,
+    removes control characters, and truncates the name to a reasonable length.
     
     Args:
-        filename: Original filename
+        filename: The original string to be used as a filename.
         
     Returns:
-        Sanitized filename
+        A sanitized, safe-to-use filename string.
     """
     if not filename:
         return "unnamed"
@@ -177,15 +215,18 @@ def sanitize_filename(filename: str) -> str:
 
 def truncate_text(text: str, max_length: int, suffix: str = "...") -> str:
     """
-    Truncate text to maximum length with suffix.
+    Truncates a string to a specified maximum length, appending a suffix.
+
+    If the original text is shorter than or equal to `max_length`, it is
+    returned unchanged.
     
     Args:
-        text: Text to truncate
-        max_length: Maximum length including suffix
-        suffix: Suffix to add when truncating
+        text: The text to truncate.
+        max_length: The maximum desired length of the final string, including the suffix.
+        suffix: The suffix to append to the truncated text.
         
     Returns:
-        Truncated text
+        The truncated text.
     """
     if not text or len(text) <= max_length:
         return text
@@ -195,13 +236,13 @@ def truncate_text(text: str, max_length: int, suffix: str = "...") -> str:
 
 def extract_numbers(text: str) -> List[int]:
     """
-    Extract all numbers from text.
+    Extracts all integer numbers from a string.
     
     Args:
-        text: Input text
+        text: The input string.
         
     Returns:
-        List of extracted numbers
+        A list of all integers found in the string.
     """
     if not text:
         return []
@@ -212,13 +253,13 @@ def extract_numbers(text: str) -> List[int]:
 
 def contains_cyrillic(text: str) -> bool:
     """
-    Check if text contains Cyrillic characters.
+    Checks if a string contains any Cyrillic characters.
     
     Args:
-        text: Text to check
+        text: The text to check.
         
     Returns:
-        True if text contains Cyrillic characters
+        True if the text contains any Cyrillic characters, False otherwise.
     """
     if not text:
         return False
@@ -228,13 +269,13 @@ def contains_cyrillic(text: str) -> bool:
 
 def extract_phone_numbers(text: str) -> List[str]:
     """
-    Extract phone numbers from text.
+    Extracts phone numbers from a string based on common Russian formats.
     
     Args:
-        text: Text to search
+        text: The text to search for phone numbers.
         
     Returns:
-        List of phone numbers found
+        A list of all phone number strings found.
     """
     if not text:
         return []
@@ -256,13 +297,13 @@ def extract_phone_numbers(text: str) -> List[str]:
 
 def extract_emails(text: str) -> List[str]:
     """
-    Extract email addresses from text.
+    Extracts all valid email addresses from a string.
     
     Args:
-        text: Text to search
+        text: The text to search for email addresses.
         
     Returns:
-        List of email addresses found
+        A list of all email address strings found.
     """
     if not text:
         return []
@@ -273,13 +314,13 @@ def extract_emails(text: str) -> List[str]:
 
 def extract_urls(text: str) -> List[str]:
     """
-    Extract URLs from text.
+    Extracts all HTTP and HTTPS URLs from a string.
     
     Args:
-        text: Text to search
+        text: The text to search for URLs.
         
     Returns:
-        List of URLs found
+        A list of all URL strings found.
     """
     if not text:
         return []
@@ -290,13 +331,13 @@ def extract_urls(text: str) -> List[str]:
 
 def remove_emojis(text: str) -> str:
     """
-    Remove emoji characters from text.
+    Removes a wide range of emoji and symbol characters from a string.
     
     Args:
-        text: Input text
+        text: The input string.
         
     Returns:
-        Text with emojis removed
+        The string with emoji characters removed.
     """
     if not text:
         return text
